@@ -1,0 +1,1250 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="우리 집 전기 사용량을 한전 공개 데이터로 동네 가구 평균과 비교해 보세요.">
+<style>[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>동네와트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Layout: sticky step bar → one step visible at a time (입력 · 비교 · 팁), single dark greyscale world with one neon accent for "우리 집" */
+  :root{
+    --bg:#0b0b0d;
+    --panel:#141416;
+    --panel-2:#1a1a1e;
+    --line:#2a2a2f;
+    --line-soft:#1e1e22;
+    --ink:#f1f1ee;
+    --ink-dim:#a3a3aa;
+    --ink-faint:#76767e;
+    --neon:#c8ff3d;
+    --neon-ink:#0b0b0d;
+    --neon-glow:rgba(200,255,61,0.32);
+    --neon-soft:rgba(200,255,61,0.12);
+    --warn:#ffb03d;
+    --warn-soft:rgba(255,176,61,0.14);
+    --series-city:#d6d6da;
+    --series-metro:#6e6e77;
+    --bar:#3a3a41;
+    --bar-hi:#4a4a52;
+    --tier1:#232328;
+    --tier2:#2e2e34;
+    --tier3:#3b3b42;
+
+    --font-sans:'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',-apple-system,BlinkMacSystemFont,sans-serif;
+    --font-mono:'IBM Plex Mono','SFMono-Regular',Consolas,Menlo,monospace;
+
+    --fs-xs:0.75rem; --fs-sm:0.8125rem; --fs-base:0.9375rem; --fs-md:1.0625rem;
+    --fs-lg:1.375rem; --fs-xl:clamp(1.6rem,2.8vw,2.25rem); --fs-hero:clamp(2.3rem,4.6vw,3.75rem);
+
+    --container:1160px;
+    --gutter:clamp(16px,4vw,48px);
+    color-scheme:dark;
+  }
+
+  *{ box-sizing:border-box; }
+  html{ -webkit-text-size-adjust:100%; background:var(--bg); }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--font-sans); font-size:var(--fs-base); line-height:1.7;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  svg{ display:block; max-width:100%; }
+  a{ color:inherit; }
+  h1,h2,h3{ text-wrap:balance; margin:0; }
+  p{ margin:0; }
+  button,input,select{ font:inherit; color:inherit; }
+  :focus-visible{ outline:2px solid var(--neon); outline-offset:3px; }
+  .num{ font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+  .wrap{ width:100%; max-width:var(--container); margin:0 auto; padding-inline:var(--gutter); }
+  .muted{ color:var(--ink-dim); }
+  .faint{ color:var(--ink-faint); }
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    position:sticky; top:env(safe-area-inset-top,0px); z-index:30;
+    background:rgba(11,11,13,0.9); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line-soft);
+  }
+  .topbar-inner{ display:flex; align-items:center; gap:24px; padding-block:12px; }
+  .brand{ display:flex; align-items:center; gap:10px; font-weight:700; font-size:1.05rem; letter-spacing:-0.01em; white-space:nowrap; }
+  .steps{ display:flex; gap:4px; margin-left:auto; }
+  .step-btn{
+    display:flex; align-items:center; gap:8px;
+    background:transparent; border:1px solid transparent; border-radius:2px;
+    padding:7px 12px; color:var(--ink-dim); font-size:var(--fs-sm); cursor:pointer;
+  }
+  .step-btn .idx{ font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--ink-faint); }
+  .step-btn:hover{ color:var(--ink); }
+  .step-btn[aria-current="step"]{ color:var(--ink); border-color:var(--line); background:var(--panel); }
+  .step-btn[aria-current="step"] .idx{ color:var(--neon); }
+  .step-btn:disabled{ opacity:.45; cursor:not-allowed; }
+
+  /* ---------- Shared pieces ---------- */
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    font-weight:700; font-size:var(--fs-base); padding:13px 22px;
+    border-radius:2px; border:1px solid transparent; cursor:pointer; text-decoration:none;
+  }
+  .btn-primary{ background:var(--neon); color:var(--neon-ink); }
+  .btn-primary:hover{ background:#d6ff6a; }
+  .btn-ghost{ background:transparent; border-color:var(--line); color:var(--ink); }
+  .btn-ghost:hover{ border-color:var(--ink-faint); }
+  .panel{ background:var(--panel); border:1px solid var(--line); padding:clamp(18px,2.6vw,28px); min-width:0; }
+  .panel-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px 20px; flex-wrap:wrap; margin-bottom:18px; }
+  .panel-title{ font-size:var(--fs-md); font-weight:700; letter-spacing:-0.005em; }
+  .panel-sub{ font-size:var(--fs-sm); color:var(--ink-dim); margin-top:2px; }
+  .seg{ display:inline-flex; border:1px solid var(--line); }
+  .seg button{
+    background:transparent; border:0; padding:7px 14px; font-size:var(--fs-sm); color:var(--ink-dim); cursor:pointer;
+  }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button[aria-pressed="true"]{ background:var(--neon); color:var(--neon-ink); font-weight:700; }
+  .seg button:hover:not([aria-pressed="true"]){ color:var(--ink); }
+  .legend{ display:flex; flex-wrap:wrap; gap:6px 16px; font-size:var(--fs-xs); color:var(--ink-dim); }
+  .legend span{ display:inline-flex; align-items:center; gap:7px; }
+  .sw{ width:16px; height:0; border-top:2px solid; }
+  .sw.me{ border-color:var(--neon); border-top-style:dashed; }
+  .sw.me-solid{ border-color:var(--neon); }
+  .sw.city{ border-color:var(--series-city); }
+  .sw.metro{ border-color:var(--series-metro); border-top-style:dashed; }
+  .sw.barsw{ width:10px; height:10px; border:0; background:var(--bar-hi); }
+  .note{ font-size:var(--fs-sm); color:var(--ink-dim); }
+  .chip{
+    display:inline-flex; align-items:center; gap:7px; font-size:var(--fs-xs); color:var(--ink-dim);
+    border:1px solid var(--line); padding:4px 10px; border-radius:999px; white-space:nowrap;
+  }
+  .chip .dot{ width:6px; height:6px; border-radius:50%; background:var(--ink-faint); }
+  .chip.live .dot{ background:var(--neon); box-shadow:0 0 6px var(--neon-glow); }
+
+  /* ---------- Step 1: input ---------- */
+  .hero{ padding-block:clamp(36px,6vw,72px) clamp(28px,4vw,48px); }
+  .hero-grid{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:clamp(28px,5vw,64px); align-items:start; }
+  .hero h1{ font-size:var(--fs-hero); font-weight:900; line-height:1.14; letter-spacing:-0.02em; margin-bottom:16px; }
+  .hero-lede{ font-size:var(--fs-md); color:var(--ink-dim); max-width:40ch; margin-bottom:28px; }
+  .form{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .field{ display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .field.full{ grid-column:1 / -1; }
+  .field label, .field .label{ font-size:var(--fs-sm); color:var(--ink-dim); }
+  .control{
+    width:100%; background:var(--panel); border:1px solid var(--line); border-radius:2px;
+    padding:12px 14px; font-size:var(--fs-base); color:var(--ink); appearance:none;
+  }
+  select.control{
+    background-image:linear-gradient(45deg,transparent 50%,var(--ink-dim) 50%),linear-gradient(135deg,var(--ink-dim) 50%,transparent 50%);
+    background-position:calc(100% - 18px) 52%,calc(100% - 13px) 52%;
+    background-size:5px 5px,5px 5px; background-repeat:no-repeat; padding-right:34px;
+  }
+  .control:hover{ border-color:var(--ink-faint); }
+  .control:focus{ border-color:var(--neon); outline:none; }
+  .usage-row{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; }
+  .usage-input{ position:relative; }
+  .usage-input .control{ font-family:var(--font-mono); font-size:1.25rem; font-weight:600; padding-right:56px; }
+  .usage-input .unit{ position:absolute; right:14px; top:50%; transform:translateY(-50%); color:var(--ink-faint); font-family:var(--font-mono); font-size:var(--fs-sm); pointer-events:none; }
+  .usage-row .seg{ align-self:stretch; }
+  .usage-row .seg button{ padding:0 14px; }
+  .hint{ font-size:var(--fs-xs); color:var(--ink-faint); }
+  .err{ font-size:var(--fs-sm); color:var(--warn); }
+  .form-actions{ grid-column:1 / -1; display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-top:6px; }
+  .example-note{ font-size:var(--fs-xs); color:var(--ink-faint); }
+
+  .hero-visual .cap{ display:flex; justify-content:space-between; gap:12px; font-size:var(--fs-xs); color:var(--ink-faint); margin-bottom:8px; flex-wrap:wrap; }
+  .hero-visual .cap .num{ font-size:var(--fs-xs); }
+  .hero-readout{ display:flex; gap:12px 28px; flex-wrap:wrap; margin-top:14px; padding-top:14px; border-top:1px solid var(--line-soft); }
+  .readout{ display:flex; flex-direction:column; gap:2px; }
+  .readout .k{ font-size:var(--fs-xs); color:var(--ink-faint); }
+  .readout .v{ font-family:var(--font-mono); font-weight:600; font-size:1.25rem; }
+  .readout .v small{ font-size:0.6em; color:var(--ink-faint); margin-left:4px; font-weight:500; }
+  .readout.me .v{ color:var(--neon); }
+
+  .flow{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border:1px solid var(--line); margin-top:clamp(36px,5vw,56px); }
+  .flow > div{ padding:20px 22px; min-width:0; }
+  .flow > div + div{ border-left:1px solid var(--line); }
+  .flow .n{ font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--neon); margin-bottom:8px; }
+  .flow h3{ font-size:var(--fs-base); font-weight:700; margin-bottom:4px; }
+  .flow p{ font-size:var(--fs-sm); color:var(--ink-dim); }
+
+  @media (prefers-reduced-motion: no-preference){
+    .rise{ animation:rise .6s ease both; }
+    .rise.d2{ animation-delay:.08s; } .rise.d3{ animation-delay:.16s; }
+    @keyframes rise{ from{ opacity:.001; transform:translateY(10px); } to{ opacity:1; transform:none; } }
+  }
+
+  /* ---------- Step 2: compare ---------- */
+  .step-head{ padding-block:clamp(32px,5vw,56px) 24px; display:flex; flex-direction:column; gap:10px; }
+  .step-head .kicker{ font-size:var(--fs-sm); color:var(--ink-dim); }
+  .step-head h2{ font-size:var(--fs-xl); font-weight:900; letter-spacing:-0.015em; line-height:1.25; }
+  .step-head h2 .hl{ color:var(--neon); }
+  .step-head h2 .hl.over{ color:var(--warn); }
+  .basis{ display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+  .stack{ display:flex; flex-direction:column; gap:20px; padding-bottom:clamp(40px,6vw,72px); }
+  .tiles{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); }
+  .tile{ background:var(--panel); padding:20px 22px; min-width:0; display:flex; flex-direction:column; gap:4px; }
+  .tile .k{ font-size:var(--fs-sm); color:var(--ink-dim); }
+  .tile .v{ font-family:var(--font-mono); font-weight:600; font-size:clamp(1.5rem,2.6vw,2rem); letter-spacing:-0.01em; line-height:1.2; }
+  .tile .v small{ font-size:0.5em; color:var(--ink-faint); margin-left:5px; font-weight:500; }
+  .tile .s{ font-family:var(--font-mono); font-size:var(--fs-sm); color:var(--ink-faint); }
+  .tile.me .v{ color:var(--neon); }
+  .pill{ display:inline-flex; align-self:flex-start; font-family:var(--font-mono); font-weight:600; font-size:1.1rem; padding:4px 14px; border-radius:999px; background:var(--neon); color:var(--neon-ink); }
+  .pill.over{ background:var(--warn); }
+  .pill.even{ background:var(--panel-2); color:var(--ink); border:1px solid var(--line); }
+  .season{ display:flex; gap:14px; align-items:flex-start; background:var(--panel-2); border:1px solid var(--line); padding:16px 20px; }
+  .season .mark{ flex:none; width:8px; height:8px; margin-top:8px; background:var(--neon); }
+  .season p{ font-size:var(--fs-sm); color:var(--ink-dim); max-width:80ch; }
+  .season strong{ color:var(--ink); font-weight:700; }
+  .grid-2{ display:grid; grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr); gap:20px; align-items:start; }
+
+  .hbars{ display:flex; flex-direction:column; gap:14px; }
+  .hbar{ display:grid; grid-template-columns:7.5em minmax(0,1fr) 6.5em; gap:12px; align-items:center; }
+  .hbar .name{ font-size:var(--fs-sm); color:var(--ink-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hbar .track{ height:26px; background:var(--line-soft); position:relative; }
+  .hbar .fill{ position:absolute; inset:0 auto 0 0; background:var(--bar-hi); }
+  .hbar.me .fill{ background:var(--neon); }
+  .hbar.me .name{ color:var(--ink); font-weight:700; }
+  .hbar .val{ font-family:var(--font-mono); font-size:var(--fs-sm); text-align:right; white-space:nowrap; }
+  .hbar.me .val{ color:var(--neon); }
+
+  .rank{ max-height:30rem; overflow-y:auto; padding-right:6px; display:flex; flex-direction:column; gap:3px; }
+  .rank-row{ display:grid; grid-template-columns:2.2em 8.5em minmax(0,1fr) 3.8em; gap:10px; align-items:center; font-size:var(--fs-sm); }
+  .rank-row .r{ font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--ink-faint); text-align:right; }
+  .rank-row .nm{ color:var(--ink-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rank-row .tr{ position:relative; height:14px; }
+  .rank-row .f{ position:absolute; inset:2px auto 2px 0; background:var(--bar); }
+  .rank-row .mk{ position:absolute; top:-3px; bottom:-3px; width:0; border-left:1.5px dashed var(--neon); }
+  .rank-row .vv{ font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--ink-dim); text-align:right; }
+  .rank-row.sel .nm{ color:var(--ink); font-weight:700; }
+  .rank-row.sel .f{ background:var(--series-city); }
+  .rank-row.sel .vv{ color:var(--ink); }
+  .rank-summary{ font-size:var(--fs-sm); color:var(--ink-dim); margin-bottom:14px; }
+  .rank-summary strong{ color:var(--ink); }
+
+  .chart{ position:relative; width:100%; min-width:0; }
+  .chart svg text{ font-family:var(--font-mono); font-size:11px; fill:var(--ink-faint); }
+  .chart svg text.lbl{ font-family:var(--font-sans); font-size:12px; font-weight:700; fill:var(--ink); }
+  .chart svg text.lbl-me{ font-family:var(--font-sans); font-size:12px; font-weight:700; fill:var(--neon); }
+  .chart svg .grid{ stroke:var(--line-soft); stroke-width:1; }
+  .chart svg .axis{ stroke:var(--line); stroke-width:1; }
+  .chart svg .s-city{ stroke:var(--series-city); stroke-width:2; fill:none; }
+  .chart svg .s-metro{ stroke:var(--series-metro); stroke-width:1.5; fill:none; stroke-dasharray:4 4; }
+  .chart svg .s-me{ stroke:var(--neon); stroke-width:2.25; fill:none; }
+  .chart svg .ref-me{ stroke:var(--neon); stroke-width:1.5; stroke-dasharray:5 4; }
+  .chart svg .d-city{ fill:var(--series-city); }
+  .chart svg .d-me{ fill:var(--neon); }
+  .chart svg .ring{ fill:none; stroke:var(--neon); stroke-width:1.5; }
+  .chart svg .b{ fill:var(--bar); }
+  .chart svg .b-hi{ fill:var(--series-city); }
+  .chart svg .b-me{ fill:var(--neon); }
+  .chart svg .b-month{ fill:var(--bar-hi); }
+  .chart svg .hit{ fill:transparent; cursor:crosshair; }
+  .chart svg .hover-line{ stroke:var(--ink-faint); stroke-width:1; }
+  .tip{
+    position:absolute; pointer-events:none; z-index:5; min-width:9rem;
+    background:var(--panel-2); border:1px solid var(--line); padding:8px 10px; font-size:var(--fs-xs); line-height:1.6;
+  }
+  .tip b{ display:block; color:var(--ink); font-size:var(--fs-sm); margin-bottom:2px; }
+  .tip .row{ display:flex; justify-content:space-between; gap:14px; color:var(--ink-dim); }
+  .tip .row .num{ color:var(--ink); }
+  .tip .row.me .num{ color:var(--neon); }
+  .chart-foot{ margin-top:12px; display:flex; flex-direction:column; gap:6px; }
+  .annual{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:18px; }
+  .annual .k{ font-size:var(--fs-xs); color:var(--ink-faint); }
+  .annual .v{ font-family:var(--font-mono); font-weight:600; font-size:clamp(1.15rem,2vw,1.5rem); }
+  .annual .me .v{ color:var(--neon); }
+  .next-row{ display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:24px; }
+
+  /* ---------- Step 3: tips ---------- */
+  .meter{ position:relative; margin-top:40px; }
+  .meter-track{ display:flex; height:34px; }
+  .meter-seg{ position:relative; height:100%; border-right:1px solid var(--bg); }
+  .meter-seg span{ position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:var(--fs-xs); color:var(--ink-dim); white-space:nowrap; }
+  .meter-seg:nth-child(1){ background:var(--tier1); }
+  .meter-seg:nth-child(2){ background:var(--tier2); }
+  .meter-seg:nth-child(3){ background:var(--tier3); }
+  .meter-pin{ position:absolute; top:-30px; bottom:-6px; width:0; border-left:2px solid var(--neon); }
+  .meter-pin b{ position:absolute; top:0; transform:translateX(-50%); white-space:nowrap; font-family:var(--font-mono); font-size:var(--fs-sm); color:var(--neon); background:var(--panel); padding:0 4px; }
+  .meter-pin.ghost{ border-left:2px dashed var(--ink-dim); top:34px; bottom:-54px; }
+  .meter-pin.ghost b{ top:auto; bottom:0; color:var(--ink-dim); }
+  .meter-scale{ position:relative; height:20px; margin-top:8px; }
+  .meter-scale span{ position:absolute; transform:translateX(-50%); font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--ink-faint); }
+  .meter-text{ margin-top:48px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+  .meter-text .k{ font-size:var(--fs-xs); color:var(--ink-faint); }
+  .meter-text .v{ font-size:var(--fs-base); color:var(--ink); }
+  .meter-text .v .num{ color:var(--neon); }
+  .banner{ display:flex; gap:12px; align-items:flex-start; padding:14px 18px; border:1px solid var(--line); background:var(--panel-2); font-size:var(--fs-sm); color:var(--ink-dim); }
+  .banner.over{ border-color:rgba(255,176,61,0.4); background:var(--warn-soft); color:var(--ink); }
+  .tips{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+  .tipcard{ background:var(--panel); border:1px solid var(--line); padding:20px 22px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .tipcard.done{ opacity:.55; }
+  .tipcard .top{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .tag{ font-size:var(--fs-xs); color:var(--ink-dim); border:1px solid var(--line); padding:2px 8px; border-radius:999px; }
+  .tag.season{ color:var(--neon); border-color:rgba(200,255,61,0.35); }
+  .tipcard h3{ font-size:var(--fs-md); font-weight:700; line-height:1.45; }
+  .tipcard p{ font-size:var(--fs-sm); color:var(--ink-dim); }
+  .save{ display:flex; gap:20px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--line-soft); margin-top:auto; }
+  .save .k{ font-size:var(--fs-xs); color:var(--ink-faint); }
+  .save .v{ font-family:var(--font-mono); font-weight:600; font-size:1.1rem; }
+  .save .v.won{ color:var(--neon); }
+  .check{ display:flex; align-items:center; gap:8px; font-size:var(--fs-sm); color:var(--ink-dim); cursor:pointer; user-select:none; }
+  .check input{ width:16px; height:16px; accent-color:var(--neon); }
+  .summary{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:20px; align-items:center; background:var(--panel); border:1px solid var(--neon); padding:clamp(20px,3vw,28px); }
+  .summary h3{ font-size:var(--fs-lg); font-weight:900; letter-spacing:-0.01em; }
+  .summary h3 .num{ color:var(--neon); }
+  .summary p{ font-size:var(--fs-sm); color:var(--ink-dim); margin-top:6px; }
+  .disclaimer{ font-size:var(--fs-xs); color:var(--ink-faint); max-width:90ch; }
+
+  /* ---------- Data / footer ---------- */
+  details.api{ border:1px solid var(--line); background:var(--panel); }
+  details.api summary{ cursor:pointer; padding:14px 18px; font-size:var(--fs-sm); color:var(--ink-dim); list-style:none; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  details.api summary::-webkit-details-marker{ display:none; }
+  details.api summary::after{ content:"설정 열기"; color:var(--ink-faint); font-size:var(--fs-xs); }
+  details.api[open] summary::after{ content:"닫기"; }
+  .api-body{ padding:0 18px 18px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:end; }
+  .api-body .field{ min-width:0; }
+  .api-status{ grid-column:1 / -1; font-size:var(--fs-sm); color:var(--ink-dim); }
+  .api-status.bad{ color:var(--warn); }
+  .api-status.good{ color:var(--neon); }
+  .dl{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px 24px; align-items:center; }
+  .dl-actions{ display:flex; flex-wrap:wrap; gap:10px; }
+  .dl-actions .btn{ padding:11px 16px; font-size:var(--fs-sm); }
+  .dl-status{ grid-column:1 / -1; font-size:var(--fs-xs); color:var(--ink-faint); min-height:1em; }
+  .dl-status.good{ color:var(--neon); } .dl-status.bad{ color:var(--warn); }
+  .datapanel{ border:1px solid var(--line); background:var(--panel); padding:14px 18px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:var(--fs-sm); color:var(--ink-dim); }
+  @media (max-width:640px){ .dl{ grid-template-columns:minmax(0,1fr); } }
+  footer{ border-top:1px solid var(--line-soft); padding-block:32px 40px; margin-top:24px; }
+  .foot{ display:flex; flex-direction:column; gap:10px; font-size:var(--fs-xs); color:var(--ink-faint); }
+  .foot a{ color:var(--ink-dim); }
+
+  @media (max-width:920px){
+    .hero-grid, .grid-2{ grid-template-columns:minmax(0,1fr); }
+    .tiles{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .tips{ grid-template-columns:minmax(0,1fr); }
+    .steps .lbl-long{ display:none; }
+  }
+  @media (max-width:640px){
+    .topbar-inner{ gap:12px; }
+    .brand .wordmark{ display:none; }
+    .step-btn{ padding:6px 9px; }
+    .form{ grid-template-columns:minmax(0,1fr); }
+    .flow{ grid-template-columns:minmax(0,1fr); }
+    .flow > div + div{ border-left:0; border-top:1px solid var(--line); }
+    .annual, .meter-text{ grid-template-columns:minmax(0,1fr); gap:10px; }
+    .hbar{ grid-template-columns:5.5em minmax(0,1fr) 5.8em; gap:8px; }
+    .rank-row{ grid-template-columns:1.8em 6.2em minmax(0,1fr) 3.4em; gap:6px; }
+    .summary{ grid-template-columns:minmax(0,1fr); }
+    .api-body{ grid-template-columns:minmax(0,1fr); }
+  }
+</style>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+        <rect x="1" y="12" width="4" height="9" fill="var(--ink-faint)"/>
+        <rect x="9" y="6" width="4" height="15" fill="var(--ink-dim)"/>
+        <rect x="17" y="1" width="4" height="20" fill="var(--neon)"/>
+      </svg>
+      <span class="wordmark">동네와트</span>
+    </div>
+    <nav class="steps" aria-label="단계">
+      <button type="button" class="step-btn" data-go="input" aria-current="step"><span class="idx">1</span>우리 집<span class="lbl-long">&nbsp;입력</span></button>
+      <button type="button" class="step-btn" data-go="compare"><span class="idx">2</span>비교<span class="lbl-long">&nbsp;분석</span></button>
+      <button type="button" class="step-btn" data-go="tips"><span class="idx">3</span>절약 팁</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ================= STEP 1 ================= -->
+  <section id="step-input" class="step">
+    <div class="wrap hero">
+      <div class="hero-grid">
+        <div>
+          <h1 class="rise">같은 동네,<br>다른 전기 사용량</h1>
+          <p class="hero-lede rise d2">이번 달 사용량과 사는 지역을 입력하면, 한전 공개 데이터로 우리 시군구와 시도의 가구 평균과 비교해 드려요.</p>
+
+          <form id="form" class="form rise d3" novalidate>
+            <div class="field">
+              <label for="metro">시도</label>
+              <select id="metro" class="control"></select>
+            </div>
+            <div class="field">
+              <label for="city">시군구</label>
+              <select id="city" class="control"></select>
+            </div>
+            <div class="field full">
+              <span class="label" id="usage-label">이번 달 전기 사용량</span>
+              <div class="usage-row">
+                <div class="seg" role="group" aria-label="입력 기준">
+                  <button type="button" id="mode-kwh" data-mode="kwh" aria-pressed="true">kWh</button>
+                  <button type="button" id="mode-bill" data-mode="bill" aria-pressed="false">요금</button>
+                </div>
+                <div class="usage-input">
+                  <input id="value" class="control" inputmode="decimal" autocomplete="off" aria-labelledby="usage-label" aria-describedby="value-hint value-err">
+                  <span class="unit" id="value-unit">kWh</span>
+                </div>
+              </div>
+              <span class="hint" id="value-hint">고지서의 ‘당월 사용량’ 또는 ‘청구 금액’을 넣어 주세요. 입력하지 않은 값은 누진 요금표로 추정해요.</span>
+              <span class="err" id="value-err" hidden></span>
+            </div>
+            <div class="field">
+              <label for="month">사용 월</label>
+              <select id="month" class="control"></select>
+            </div>
+            <div class="field">
+              <label for="members">가구원 수</label>
+              <select id="members" class="control">
+                <option value="1">1명</option><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option><option value="5">5명 이상</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="housing">주거 형태</label>
+              <select id="housing" class="control">
+                <option value="apt">아파트</option>
+                <option value="house">단독·다가구 주택</option>
+                <option value="studio">원룸·오피스텔</option>
+              </select>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">비교 결과 보기</button>
+              <span class="example-note" id="example-note">예시 값이 들어 있어요. 우리 집 값으로 바꿔 주세요.</span>
+            </div>
+          </form>
+        </div>
+
+        <div class="hero-visual rise d2">
+          <div class="cap">
+            <span id="hero-cap-l"></span>
+            <span id="hero-cap-r" class="num"></span>
+          </div>
+          <div class="panel">
+            <div id="hero-chart" class="chart" aria-label="선택한 시도의 시군구별 가구 평균 사용량 막대그래프" role="img"></div>
+            <div class="hero-readout">
+              <div class="readout me"><span class="k">우리 집</span><span class="v" id="ro-me"></span></div>
+              <div class="readout"><span class="k" id="ro-city-k"></span><span class="v" id="ro-city"></span></div>
+              <div class="readout"><span class="k" id="ro-metro-k"></span><span class="v" id="ro-metro"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flow">
+        <div><div class="n">1</div><h3>우리 집 입력</h3><p>사용량이나 요금, 지역, 가구원 수를 넣어요. 저장하거나 전송하지 않아요.</p></div>
+        <div><div class="n">2</div><h3>한전 데이터와 비교</h3><p>시군구 가구 평균, 시도 평균, 최근 12개월 추이와 견줘 봐요.</p></div>
+        <div><div class="n">3</div><h3>절약 팁 확인</h3><p>누진 구간과 가구 조건에 맞춘 팁과 예상 절감액을 보여드려요.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STEP 2 ================= -->
+  <section id="step-compare" class="step" hidden>
+    <div class="wrap">
+      <div class="step-head">
+        <span class="kicker" id="cmp-kicker"></span>
+        <h2 id="cmp-title"></h2>
+        <div class="basis" id="cmp-basis"></div>
+      </div>
+
+      <div class="stack">
+        <div class="tiles" id="tiles"></div>
+        <div class="season" id="season"></div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">우리 집 vs 지역 평균</div>
+                <div class="panel-sub" id="bars-sub"></div>
+              </div>
+              <div class="seg" role="group" aria-label="단위">
+                <button type="button" data-unit="u" aria-pressed="true">kWh</button>
+                <button type="button" data-unit="b" aria-pressed="false">요금</button>
+              </div>
+            </div>
+            <div class="hbars" id="hbars"></div>
+            <p class="note" id="bars-note" style="margin-top:16px"></p>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title" id="rank-title"></div>
+                <div class="panel-sub" id="rank-sub"></div>
+              </div>
+              <div class="legend"><span><i class="sw me"></i>우리 집</span></div>
+            </div>
+            <p class="rank-summary" id="rank-summary"></p>
+            <div class="rank" id="rank" tabindex="0" aria-label="시군구별 평균 사용량 순위"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title" id="trend-title"></div>
+              <div class="panel-sub" id="trend-sub"></div>
+            </div>
+            <div class="seg" role="group" aria-label="보기">
+              <button type="button" data-trend="usage" aria-pressed="true">월별 사용량</button>
+              <button type="button" data-trend="annual" aria-pressed="false">연간 요금</button>
+            </div>
+          </div>
+          <div class="annual" id="annual" hidden></div>
+          <div class="legend" id="trend-legend" style="margin-bottom:10px"></div>
+          <div id="trend-chart" class="chart"></div>
+          <div class="chart-foot" id="trend-foot"></div>
+        </div>
+
+        <div class="panel dl">
+          <div>
+            <div class="panel-title">결과 내려받기</div>
+            <div class="panel-sub">입력값, 비교 결과, 12개월 추이, 절약 팁을 엑셀에서 바로 열리는 CSV로 저장해요. 파일은 이 브라우저에서 만들어지고 서버에는 저장되지 않아요.</div>
+          </div>
+          <div class="dl-actions">
+            <button type="button" class="btn btn-primary" data-dl="mine-csv">내 결과 CSV</button>
+            <button type="button" class="btn btn-ghost" data-dl="mine-json">내 결과 JSON</button>
+            <button type="button" class="btn btn-ghost" data-dl="region-csv"><span class="dl-region-label">지역 데이터 CSV</span></button>
+          </div>
+          <p class="dl-status" role="status"></p>
+        </div>
+
+        <div class="next-row">
+          <p class="muted" id="next-copy"></p>
+          <button type="button" class="btn btn-primary" data-go="tips">절약 팁 보기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STEP 3 ================= -->
+  <section id="step-tips" class="step" hidden>
+    <div class="wrap">
+      <div class="step-head">
+        <span class="kicker" id="tip-kicker"></span>
+        <h2 id="tip-title"></h2>
+      </div>
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">누진 구간에서 우리 집 위치</div>
+              <div class="panel-sub" id="meter-sub"></div>
+            </div>
+            <div class="legend"><span><i class="sw me-solid"></i>지금</span><span><i class="sw" style="border-color:var(--ink-dim);border-top-style:dashed"></i>팁 실천 후</span></div>
+          </div>
+          <div class="meter" id="meter"></div>
+          <div class="meter-text" id="meter-text"></div>
+        </div>
+
+        <div class="banner" id="tip-banner"></div>
+        <div class="tips" id="tips"></div>
+        <div class="summary" id="summary"></div>
+        <p class="disclaimer">예상 절감량은 일반적인 가전 사용 패턴을 가정해 만든 추정치예요. 실제 절감액은 기기 효율과 생활 방식에 따라 달라요. 요금은 주택용 저압 요금표(기본요금·전력량요금)에 기후환경요금 9원/kWh, 연료비조정요금 5원/kWh, 부가가치세 10%, 전력산업기반기금 2.7%를 더해 계산했고, 복지·대가족 할인은 넣지 않았어요.</p>
+        <div class="panel dl">
+          <div>
+            <div class="panel-title">결과 내려받기</div>
+            <div class="panel-sub">입력값, 비교 결과, 12개월 추이, 절약 팁을 엑셀에서 바로 열리는 CSV로 저장해요. 파일은 이 브라우저에서 만들어지고 서버에는 저장되지 않아요.</div>
+          </div>
+          <div class="dl-actions">
+            <button type="button" class="btn btn-primary" data-dl="mine-csv">내 결과 CSV</button>
+            <button type="button" class="btn btn-ghost" data-dl="mine-json">내 결과 JSON</button>
+            <button type="button" class="btn btn-ghost" data-dl="region-csv"><span class="dl-region-label">지역 데이터 CSV</span></button>
+          </div>
+          <p class="dl-status" role="status"></p>
+        </div>
+
+        <div class="next-row">
+          <button type="button" class="btn btn-ghost" data-go="compare">비교 결과로 돌아가기</button>
+          <button type="button" class="btn btn-ghost" data-go="input">다른 값으로 다시 비교</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <div class="datapanel" id="api">
+      <span>데이터 연결</span>
+      <span class="chip" id="data-chip"><i class="dot"></i><span id="data-chip-t"></span></span>
+      <span id="api-status"></span>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>데이터: 한국전력공사 전력데이터 개방포털, 가구평균 전력사용량 API (시군구별 월간 가구 평균 사용량·요금). <span id="foot-range"></span></span>
+    <span>2026년 7월 전남광주통합특별시 출범으로 광주광역시·전라남도는 하나의 시도로 묶어 보여드려요. 인천광역시 제물포구·영종구·검단구·서해구, 경기도 화성시 일부 구는 행정구역 개편 이후 데이터만 있어요.</span>
+    <span>© 2026 동네와트. 디자인 시안이며, 비교 결과는 참고용이에요.</span>
+  </div>
+</footer>
+
+<script type="application/json" id="kepco-data">{"latest":"2026-07","months":["2025-08","2025-09","2025-10","2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07"],"metros":{"11":{"name":"서울특별시","cities":{"은평구":{"h":232763,"u":[375.89,323.42,226.42,220.31,231.78,256.72,251.08,216.19,216.9,205.65,228.23,281.33],"b":[59968,50676,31618,30380,32831,38329,37301,29680,29809,27618,31985,40989]},"서대문구":{"h":165768,"u":[366.17,307.4,220.06,213.37,226.44,249.35,243.2,209.02,208.92,200.18,227.63,286.74],"b":[58308,48010,30675,29434,32346,37476,36224,28904,28771,27038,32497,42055]},"동작구":{"h":200273,"u":[349.1,308.72,210.83,199.33,205.68,227.35,228.56,192.29,198.88,187.91,214.39,260.13],"b":[55644,48597,29855,27731,29046,33729,34141,26464,27689,25442,30405,37758]},"노원구":{"h":226889,"u":[368.04,311.49,223.13,227.7,239.78,264.97,262.26,221.16,224.11,208.66,231.72,278.4],"b":[51368,42828,27810,28567,30841,35769,35228,27516,27934,25237,29187,35175]},"서초구":{"h":197448,"u":[462.23,398.52,260.8,244.92,256.12,278.45,274.38,240.49,243.57,234.33,273.12,348.53],"b":[89893,73525,41597,37727,40240,45816,44826,36753,37413,35645,44475,60848]},"강남구":{"h":279466,"u":[431.84,358.02,252.15,239.61,252.68,274.67,264.76,235.35,233.3,228.71,267.45,345.74],"b":[79335,62096,38186,35452,38695,44161,41608,34902,34246,33538,41904,58317]},"강동구":{"h":233592,"u":[400.66,348.69,244.6,234.78,244.93,269.88,268.51,227.57,232.4,220.93,250.84,309.94],"b":[65376,56310,35174,33054,35015,40813,40465,31388,32534,29932,36176,46158]},"관악구":{"h":307801,"u":[286.82,254.47,174.3,164.9,171.12,189.62,191.22,158.18,163.42,153.33,177.7,214.9],"b":[43145,38080,23975,22441,23657,27449,27870,21443,22285,20504,24600,30020]},"종로구":{"h":90158,"u":[321.95,277.47,190.29,182.53,197.63,222.6,219.39,179.92,179.67,168.89,195.25,243.81],"b":[56187,47071,28592,27109,30608,37120,36642,27178,26755,24700,29852,38619]},"성동구":{"h":145403,"u":[397.42,363.63,244.29,226.61,236.09,265.48,270.21,224.1,229.02,211.12,241.77,288.8],"b":[65267,58453,34990,31139,32921,39151,40437,30596,31525,28125,34197,42873]},"양천구":{"h":192468,"u":[408.33,359.47,249.22,238.44,246.19,270.12,271.48,231.83,236.59,221.67,245.86,298.72],"b":[66809,57179,35129,32663,34188,39406,39971,31439,32387,29572,34337,43461]},"구로구":{"h":211500,"u":[362.0,314.12,216.98,209.48,220.05,242.28,240.55,206.0,208.1,197.34,221.23,269.98],"b":[55493,47505,29388,28016,30036,34558,34334,27436,27782,25820,30087,37676]},"중랑구":{"h":206940,"u":[340.77,301.57,206.94,199.18,209.26,230.88,230.28,195.4,197.15,185.84,208.86,255.9],"b":[52562,45793,28234,26638,28570,33246,33067,25957,26324,24268,28523,36320]},"도봉구":{"h":151931,"u":[357.87,302.15,215.0,216.75,227.88,251.13,249.51,210.98,212.73,199.53,221.27,268.06],"b":[52781,43760,28038,28248,30322,35054,34863,27247,27580,25254,29103,35501]},"영등포구":{"h":221027,"u":[355.75,307.78,210.6,198.25,209.24,231.59,228.07,195.68,196.46,188.03,216.59,272.05],"b":[56576,47655,29307,26993,29299,34028,33256,26759,26712,25277,30657,40375]},"중구":{"h":76876,"u":[348.48,292.61,202.33,195.13,210.93,237.42,231.83,193.92,193.52,187.06,221.69,280.19],"b":[58685,46842,28419,26919,30259,36580,35592,27248,26542,25495,32306,43023]},"용산구":{"h":118819,"u":[412.88,357.61,231.73,218.29,230.84,257.33,257.15,213.06,214.5,203.47,244.16,308.42],"b":[82022,65561,35733,32733,35895,42617,42763,31946,32049,30049,38903,53579]},"광진구":{"h":192583,"u":[343.84,300.26,198.79,188.5,197.52,219.6,218.94,182.4,186.69,176.82,208.73,258.2],"b":[57039,48393,28550,26713,28582,33368,33326,25740,26486,24633,30677,39063]},"동대문구":{"h":209435,"u":[343.84,315.98,211.07,195.11,202.25,225.21,229.47,194.34,200.44,188.19,214.34,257.81],"b":[53497,49015,29609,26430,27894,32688,33736,26391,27369,25059,29691,37043]},"강서구":{"h":295434,"u":[351.09,316.62,216.65,204.91,211.63,232.35,232.84,198.52,203.11,190.59,214.12,260.76],"b":[53814,48508,29739,27401,28814,33234,33381,26446,27169,24893,29115,36680]},"마포구":{"h":201883,"u":[379.41,329.46,222.91,210.75,222.25,247.31,245.64,204.97,208.07,196.08,230.12,287.15],"b":[61860,52487,31467,28949,31372,36989,36779,28248,28543,26492,33009,43077]},"금천구":{"h":135348,"u":[324.78,281.81,196.82,187.61,196.18,215.68,213.53,181.86,184.71,175.85,198.99,245.34],"b":[50383,43360,27493,25757,27485,31486,31181,24812,25312,23644,27899,35038]},"성북구":{"h":219302,"u":[376.28,336.22,233.06,222.14,230.0,255.62,257.14,218.39,223.28,207.35,229.58,271.85],"b":[60485,53098,32917,30668,32374,38393,38859,30153,30846,27807,32007,39052]},"강북구":{"h":159431,"u":[325.3,288.0,197.66,193.11,201.45,224.37,227.95,188.92,192.64,178.54,199.25,235.56],"b":[49268,43114,26499,25582,27176,31991,32944,24851,25548,22995,26674,32211]},"송파구":{"h":295913,"u":[419.39,369.88,249.85,240.54,248.68,275.07,276.71,234.67,241.63,226.07,257.3,312.44],"b":[70020,60474,36021,33690,35868,41946,42334,32594,33944,30950,37354,47424]}}},"26":{"name":"부산광역시","cities":{"사상구":{"h":109470,"u":[326.56,null,213.0,202.01,212.05,233.08,232.42,198.99,200.39,188.91,204.57,243.72],"b":[46901,null,28397,26234,28191,32580,32532,25797,26071,23934,26401,31178]},"동구":{"h":57023,"u":[301.81,null,210.35,186.08,190.13,212.34,216.81,183.14,187.63,172.48,186.14,211.85],"b":[45637,null,29998,24863,25526,30463,31644,24301,25199,22487,24857,28513]},"영도구":{"h":64382,"u":[285.98,null,206.11,186.31,192.12,215.77,219.06,186.39,191.4,174.76,183.5,204.91],"b":[40638,null,28224,23990,25092,30029,31100,24201,25102,22213,23723,26256]},"남구":{"h":144880,"u":[368.28,null,256.23,224.33,225.33,247.75,250.15,218.86,228.92,208.5,224.86,260.65],"b":[57903,null,37866,31047,31141,36081,36629,29737,31816,27993,31102,37094]},"금정구":{"h":128130,"u":[307.22,null,211.9,193.63,200.61,221.33,223.87,191.58,198.52,179.67,191.06,215.51],"b":[45485,null,29684,26073,27621,32280,32989,25921,27199,23817,25619,28881]},"중구":{"h":32721,"u":[225.19,null,151.65,134.44,142.12,162.19,164.25,137.89,139.07,127.74,138.31,159.86],"b":[32388,null,20650,17454,19027,23265,23883,18319,18373,16389,18118,20733]},"서구":{"h":64976,"u":[305.44,null,210.35,190.07,199.26,223.93,225.01,193.44,196.09,180.74,191.69,221.89],"b":[46944,null,29888,25663,27495,33144,33523,26528,26878,24015,25955,30692]},"동래구":{"h":138805,"u":[386.08,null,273.19,239.74,242.89,268.5,272.64,235.21,243.88,224.93,238.58,268.91],"b":[60025,null,41078,33232,33731,39311,40605,32217,34175,30353,32924,37382]},"강서구":{"h":81359,"u":[394.18,null,281.62,240.71,241.48,267.46,268.6,236.5,245.95,230.82,251.97,287.91],"b":[63964,null,43957,34725,34796,40864,41524,33382,35859,32699,36925,42443]},"부산진구":{"h":216378,"u":[349.17,null,239.45,213.94,218.21,240.63,243.35,210.85,216.59,201.93,221.1,256.34],"b":[52184,null,33742,28381,29212,34117,34705,27849,28928,26150,29427,34919]},"해운대구":{"h":194099,"u":[398.13,null,279.27,246.96,246.18,268.66,270.71,234.89,246.51,229.55,246.94,281.89],"b":[67022,null,41800,34242,34071,38791,39209,31673,34125,30739,34418,40569]},"연제구":{"h":112532,"u":[383.2,null,263.87,235.19,238.81,264.21,269.15,230.26,239.49,220.56,238.08,274.2],"b":[58864,null,38279,32025,32726,38131,39330,31001,32896,29162,32396,37503]},"사하구":{"h":160092,"u":[337.25,null,221.34,205.18,213.97,237.4,238.37,204.57,209.75,194.72,210.03,249.69],"b":[49291,null,29688,26466,28120,32947,33358,26370,27236,24604,27169,32413]},"수영구":{"h":104527,"u":[351.67,null,238.81,210.64,212.23,235.49,234.95,200.78,207.51,193.84,211.71,247.64],"b":[53839,null,34529,28544,29093,34054,34216,26887,28127,25500,28792,34133]},"북구":{"h":134364,"u":[367.13,null,243.47,232.76,240.47,262.2,260.88,226.48,232.69,216.99,231.95,282.83],"b":[52620,null,32445,30085,31393,35884,35639,28895,30054,27134,29629,36731]},"기장군":{"h":64256,"u":[338.71,null,220.26,205.06,218.9,237.71,229.41,213.16,205.85,197.24,208.03,269.9],"b":[52299,null,30761,27797,30947,35067,33272,29452,28456,27114,28950,39339]}}},"27":{"name":"대구광역시","cities":{"달성군":{"h":136842,"u":[383.23,356.98,254.02,238.76,245.42,269.38,267.16,232.84,238.81,224.74,241.83,292.98],"b":[56959,54298,34867,31627,33124,38187,38053,30740,31830,29367,32455,40331]},"수성구":{"h":211283,"u":[391.36,380.15,255.74,242.84,249.34,275.37,279.15,239.86,247.24,230.91,250.39,298.78],"b":[62450,62124,36878,33786,35044,40755,41651,33176,34667,31637,35501,43918]},"중구":{"h":65391,"u":[364.47,351.21,241.04,217.23,222.63,247.19,251.71,220.24,221.68,209.85,234.92,287.95],"b":[58416,57772,35862,29726,30756,36340,37511,29929,30476,28007,32810,42246]},"서구":{"h":104693,"u":[307.23,297.9,196.07,187.68,197.67,220.52,223.31,189.68,191.14,176.02,190.81,227.88],"b":[47327,47683,27459,25368,27264,32434,33156,25700,26110,23217,26066,31867]},"달서구":{"h":289443,"u":[359.12,352.99,235.24,219.83,225.18,245.83,246.88,215.05,221.2,206.68,222.89,260.05],"b":[53191,54098,32251,28895,29940,34297,34580,28047,29240,26619,29538,35554]},"북구":{"h":229577,"u":[349.99,340.71,231.67,217.06,224.39,245.09,244.85,214.0,217.16,203.16,219.2,266.09],"b":[50605,51398,31458,28415,29747,34126,34310,27908,28582,25859,28826,35925]},"동구":{"h":198298,"u":[346.55,345.71,231.01,218.43,222.68,247.17,251.86,215.46,221.34,205.16,223.57,258.41],"b":[51451,53697,32002,29198,30075,35309,36440,28580,29828,26748,30332,35632]},"남구":{"h":99706,"u":[281.7,266.81,176.44,167.28,175.73,197.84,197.99,171.01,172.6,163.23,180.29,227.0],"b":[43253,41889,24387,22677,24474,29149,29205,23306,23529,21776,24830,32520]},"군위군":{"h":16205,"u":[170.71,167.76,132.03,135.64,144.27,162.69,162.27,135.14,132.49,119.91,120.82,130.13],"b":[27553,27604,20168,21936,24216,28103,29480,22522,23516,22152,22051,21840]}}},"28":{"name":"인천광역시","cities":{"제물포구":{"h":60965,"u":[null,null,null,null,null,null,null,null,null,null,null,254.41],"b":[null,null,null,null,null,null,null,null,null,null,null,34402]},"영종구":{"h":74474,"u":[null,null,null,null,null,null,null,null,null,null,null,311.26],"b":[null,null,null,null,null,null,null,null,null,null,null,46442]},"남동구":{"h":254514,"u":[376.67,338.92,234.71,225.69,234.39,259.47,261.5,222.13,226.69,212.14,232.9,279.33],"b":[57192,51730,31864,29817,31501,36983,37563,29216,30103,27306,31039,38315]},"계양구":{"h":141909,"u":[363.24,319.64,223.24,224.07,234.67,258.76,257.11,218.53,219.58,205.75,226.19,278.89],"b":[54416,47846,29766,29538,31900,36940,36584,28777,29072,26485,30151,38167]},"연수구":{"h":193544,"u":[464.46,413.45,286.39,268.0,278.56,304.6,300.08,264.18,266.06,253.85,280.07,358.18],"b":[82099,70065,42907,38721,40817,46838,45421,37658,38082,35644,41429,57751]},"옹진군":{"h":15112,"u":[210.65,205.29,153.39,150.93,161.69,178.39,179.24,142.18,147.24,135.11,139.58,154.94],"b":[34384,36234,24270,24688,26564,31205,32568,23714,25678,23555,23906,25055]},"미추홀구":{"h":245741,"u":[351.33,316.69,221.75,208.33,216.48,238.76,237.47,202.06,206.79,195.22,215.49,265.67],"b":[55542,50354,31545,28686,30364,35215,35092,27620,28444,26155,30134,38511]},"검단구":{"h":129167,"u":[null,null,null,null,null,null,null,null,null,null,null,373.23],"b":[null,null,null,null,null,null,null,null,null,null,null,57519]},"강화군":{"h":48776,"u":[226.09,211.51,157.36,160.42,173.9,202.93,205.92,161.05,151.92,135.53,140.32,157.58],"b":[39459,37052,26194,27555,29743,37241,39457,28834,30057,28033,28534,29316]},"부평구":{"h":255835,"u":[379.73,337.42,235.23,230.71,241.89,267.2,268.54,226.93,230.23,214.83,235.58,289.45],"b":[57369,51033,31731,30592,32754,38153,38526,29865,30421,27652,31409,39755]},"서해구":{"h":205742,"u":[null,null,null,null,null,null,null,null,null,null,null,309.46],"b":[null,null,null,null,null,null,null,null,null,null,null,46702]}}},"30":{"name":"대전광역시","cities":{"동구":{"h":142128,"u":[299.42,292.85,null,188.5,193.55,214.11,219.18,185.37,193.55,177.3,193.13,219.9],"b":[43260,43586,null,24704,25729,29897,31396,24459,25781,23024,25534,29166]},"중구":{"h":129034,"u":[342.44,304.78,null,208.88,216.92,239.9,241.11,204.34,208.39,193.32,211.31,250.28],"b":[51680,45787,null,27976,29506,34424,34914,27327,28163,25440,28604,34368]},"대덕구":{"h":99182,"u":[323.28,307.36,null,195.47,198.51,223.81,229.3,194.21,198.62,182.15,194.74,222.71],"b":[48155,46296,null,26026,26766,31554,33228,26176,27292,24293,26722,30467]},"서구":{"h":264427,"u":[341.17,328.96,null,204.38,208.21,230.95,236.26,201.61,207.39,190.69,208.54,236.24],"b":[50143,48962,null,27018,27737,32289,33539,26644,27839,24950,28012,32026]},"유성구":{"h":199876,"u":[369.32,347.01,null,222.45,225.41,248.63,252.18,216.69,224.79,209.78,232.27,271.83],"b":[56382,53534,null,30310,30861,35932,36774,29173,30907,28119,32121,38107]}}},"31":{"name":"울산광역시","cities":{"울주군":{"h":132956,"u":[307.25,318.88,218.44,206.98,209.63,230.61,230.17,197.01,202.18,184.56,195.18,219.24],"b":[45708,50400,31049,28942,29871,34451,34983,27621,29045,26133,27901,30677]},"북구":{"h":102323,"u":[407.7,412.57,279.01,260.41,261.84,286.88,289.71,250.33,259.98,240.88,256.67,297.61],"b":[61530,65514,39462,35367,35686,41147,42105,33351,35776,32026,35101,41157]},"중구":{"h":111361,"u":[351.92,366.33,239.63,222.1,226.53,250.88,253.38,217.25,224.32,205.68,218.63,246.85],"b":[55265,61110,35197,31119,32016,37487,38324,30161,31893,28353,30703,34878]},"남구":{"h":171399,"u":[353.52,370.6,240.43,219.02,220.88,241.97,246.48,211.63,219.73,201.6,218.74,251.5],"b":[54479,60849,34802,30271,30863,35416,36579,29050,30729,27372,30528,35259]},"동구":{"h":81479,"u":[333.66,340.21,235.68,218.55,220.18,242.17,246.07,210.98,218.74,201.37,213.1,233.43],"b":[49704,53388,33769,30119,30656,35468,36598,28805,30608,27328,29540,31902]}}},"36":{"name":"세종특별자치시","cities":{"세종시":{"h":198059,"u":[421.05,424.61,297.03,265.93,265.48,null,302.47,258.03,267.51,245.49,262.8,286.01],"b":[66645,68286,44200,37212,36901,null,46014,35565,38001,33585,36762,40741]}}},"41":{"name":"경기도","cities":{"수원시 권선구":{"h":195598,"u":[386.99,338.02,235.92,233.08,239.78,264.28,264.0,222.95,229.77,216.15,240.83,293.54],"b":[60045,52380,32403,31808,33324,38600,38485,30064,31250,28813,33554,41732]},"의정부시":{"h":234581,"u":[391.78,353.93,250.56,245.02,251.73,277.93,285.53,238.61,243.47,224.78,245.9,284.4],"b":[58256,52101,33716,32417,33492,39345,41069,31286,32280,28800,32704,38367]},"평택시":{"h":402297,"u":[368.13,344.37,235.09,216.58,219.13,244.15,247.71,207.71,214.2,200.0,225.64,268.11],"b":[59453,55345,34378,30438,30969,36519,37788,28912,30383,27757,32730,40162]},"동두천시":{"h":52419,"u":[316.1,258.16,200.17,203.75,219.22,241.15,233.36,200.1,196.24,187.51,201.09,252.21],"b":[46000,37132,26321,27009,30160,35183,33689,26539,26059,24612,26893,33910]},"고양시 덕양구":{"h":192802,"u":[388.1,327.98,240.86,239.35,253.43,276.02,267.78,239.82,237.19,227.17,245.54,309.19],"b":[59152,48985,32623,32230,35297,40271,38365,32527,31867,30303,33680,44030]},"이천시":{"h":138001,"u":[336.23,301.95,212.71,202.76,213.13,236.31,237.76,193.23,195.72,180.0,200.44,238.61],"b":[53530,47824,30845,29641,31660,37341,38268,28369,29533,26883,31022,36284]},"성남시 수정구":{"h":133386,"u":[358.09,314.72,218.02,209.6,219.31,242.22,241.19,205.4,208.15,193.6,217.76,268.19],"b":[56899,49460,30652,28752,30788,35848,35625,28126,28584,26156,30882,39652]},"남양주시":{"h":328805,"u":[420.38,386.05,273.0,269.2,280.61,312.53,318.2,267.66,270.74,251.33,269.27,312.87],"b":[65024,59230,38188,37293,39700,46881,48217,36880,37844,33890,37625,44903]},"안양시 만안구":{"h":116687,"u":[383.47,341.43,238.06,231.38,238.59,263.92,267.05,226.55,231.5,216.82,236.62,282.67],"b":[60653,53317,33620,31840,33344,38807,39706,31043,31956,29138,33021,40573]},"안산시 단원구":{"h":184143,"u":[349.71,308.78,214.41,208.93,219.99,239.42,235.47,204.88,206.86,196.43,214.98,266.2],"b":[53196,46933,29096,28160,31292,34600,33848,27599,28008,26249,29537,37894]},"과천시":{"h":31397,"u":[420.82,335.82,243.07,244.94,257.15,277.36,275.27,241.2,250.32,239.91,274.24,353.35],"b":[77167,58662,36983,37495,40035,45405,44507,36040,38211,35902,44059,58839]},"하남시":{"h":146592,"u":[446.03,388.27,282.58,275.47,283.14,310.3,310.0,265.43,274.5,261.84,291.72,352.11],"b":[71919,61734,40307,38551,40195,46526,46547,36461,38360,35701,41840,52228]},"용인시 처인구":{"h":155820,"u":[353.8,320.03,226.84,224.69,236.93,264.61,263.43,220.2,221.82,206.15,224.25,268.73],"b":[57400,51744,32988,32877,35425,42036,42563,32406,33177,30218,33761,40718]},"김포시":{"h":227069,"u":[446.21,432.0,302.75,278.62,283.8,316.58,329.36,274.59,281.01,257.74,276.17,315.48],"b":[71667,70133,45456,39828,40799,48773,51970,39194,41073,36025,39813,46598]},"수원시 장안구":{"h":138287,"u":[361.95,311.87,223.17,223.21,230.7,250.52,247.78,215.9,218.36,205.89,222.6,278.12],"b":[56740,47752,31214,31629,32737,36937,36518,29990,30367,28138,31349,40606]},"수원시 영통구":{"h":171425,"u":[422.31,377.59,268.8,255.53,264.27,286.39,284.25,248.82,255.71,242.42,267.45,325.07],"b":[67095,59615,38398,35508,37319,42346,41881,34258,35588,32915,37728,47464]},"성남시 중원구":{"h":103258,"u":[363.09,324.43,224.3,218.37,226.81,251.43,254.02,213.0,218.43,202.24,226.45,266.56],"b":[56440,50062,31180,29833,31671,36875,37496,28736,29889,26823,31656,38132]},"성남시 분당구":{"h":199083,"u":[461.28,391.85,277.96,274.66,285.68,310.7,302.78,265.99,270.5,258.9,285.1,353.0],"b":[77834,64297,40040,39220,41732,47754,45949,37588,38562,36241,41701,53479]},"광명시":{"h":120248,"u":[388.9,345.02,249.89,248.02,261.71,286.74,284.5,257.09,259.55,243.94,268.49,330.35],"b":[58766,52062,34235,33414,35910,41432,40947,34624,35123,32174,37029,47039]},"고양시 일산동구":{"h":147899,"u":[431.65,357.14,255.86,250.17,265.56,288.31,275.01,248.04,244.34,236.19,260.9,332.93],"b":[74504,57742,37069,35771,39109,44041,41286,35370,34839,33358,38739,52407]},"고양시 일산서구":{"h":119469,"u":[449.22,379.54,273.64,273.78,288.48,314.96,307.39,272.64,271.58,255.75,273.29,338.06],"b":[70725,58575,37859,37828,40941,46801,45132,37512,37381,34503,38003,47988]},"구리시":{"h":90437,"u":[402.3,336.96,244.84,240.19,254.89,278.33,271.13,239.04,238.3,231.45,257.65,321.44],"b":[61605,50454,32703,32046,35021,40112,38562,31833,31581,30307,35335,45485]},"의왕시":{"h":73505,"u":[434.08,388.79,276.61,273.33,279.67,306.25,310.23,266.79,276.22,259.52,272.26,326.66],"b":[67906,60148,39232,38112,39922,45658,46299,37048,38932,35433,38645,47695]},"파주시":{"h":268093,"u":[395.89,330.96,244.93,241.95,258.55,285.28,275.91,246.9,238.83,231.98,252.22,323.01],"b":[65023,52517,35085,34290,37837,44056,41952,35429,34216,32932,37202,49295]},"화성시 효행구":{"h":81059,"u":[null,null,null,null,null,null,null,248.87,254.93,233.17,251.45,287.07],"b":[null,null,null,null,null,null,null,34535,36043,31656,35130,41136]},"여주시":{"h":73297,"u":[287.86,260.63,187.62,185.68,197.48,228.53,225.42,181.94,178.96,163.17,176.54,208.64],"b":[46905,42363,28105,28825,31234,38296,38921,28992,29848,27718,30405,33941]},"연천군":{"h":29773,"u":[234.03,205.24,158.03,163.98,179.84,205.21,201.86,161.01,152.33,141.37,149.14,182.2],"b":[38196,32549,23715,25285,28211,34404,34238,25443,25707,24337,25233,29489]},"양평군":{"h":82046,"u":[284.57,266.29,196.84,195.12,210.51,246.04,244.63,193.32,185.53,165.92,173.52,197.04],"b":[50140,46646,32395,33104,35857,45394,46718,34199,34753,31894,33622,35009]},"시흥시":{"h":286748,"u":[386.63,344.17,239.32,229.9,237.07,261.09,262.45,224.76,230.24,217.71,237.02,289.87],"b":[59320,52595,33056,30909,32468,37613,37703,29864,30927,28538,32381,40954]},"군포시":{"h":120596,"u":[377.27,349.28,240.4,237.92,247.66,274.74,281.13,237.1,242.54,222.58,237.1,269.86],"b":[55786,51746,32270,31701,33569,39568,41128,31650,32618,28813,31530,36488]},"광주시":{"h":204664,"u":[390.28,353.32,251.75,244.57,254.12,280.71,284.46,237.71,242.16,223.54,242.24,282.44],"b":[65414,58549,38029,36556,38457,45324,46366,35232,36641,32854,36757,43181]},"가평군":{"h":44294,"u":[253.86,224.69,176.95,181.08,196.64,222.59,217.44,177.04,168.73,157.76,165.38,195.89],"b":[41349,36041,26733,28291,31823,38539,38215,28572,28386,26778,28009,31307]},"수원시 팔달구":{"h":118342,"u":[352.02,319.9,220.91,209.99,217.16,240.61,241.11,204.34,210.34,197.82,221.12,266.7],"b":[55285,49762,31376,28782,30154,35410,35718,27660,28924,26482,31088,38528]},"부천시 원미구":{"h":194824,"u":[388.53,332.24,233.19,230.39,244.29,267.47,261.32,228.09,228.83,216.33,237.02,294.96],"b":[62208,51955,32471,31883,34900,39888,38572,31555,31571,29281,33341,43139]},"부천시 오정구":{"h":81281,"u":[344.32,304.09,205.8,199.67,207.5,230.46,232.39,195.3,199.66,186.5,207.45,255.27],"b":[56056,49463,29626,28149,29770,34724,35328,27233,28163,25560,29743,37882]},"안산시 상록구":{"h":186230,"u":[335.63,298.58,205.35,200.58,208.55,228.53,227.29,194.63,199.55,186.5,203.73,252.35],"b":[52494,46521,28622,27623,29229,33498,33286,26596,27606,25167,28413,36286]},"오산시":{"h":146488,"u":[371.96,335.67,234.14,221.44,232.05,256.75,255.61,219.47,222.55,210.77,232.98,285.52],"b":[56683,51121,32173,29892,31979,37168,37152,29606,30201,28007,32096,41110]},"안성시":{"h":133902,"u":[310.26,295.52,204.77,194.81,203.74,228.79,233.22,192.42,194.81,178.11,194.93,228.87],"b":[46709,45103,28690,26940,28737,34256,35763,26993,27871,24932,27794,32765]},"화성시 만세구":{"h":153573,"u":[null,null,null,null,null,null,null,203.72,204.49,185.75,198.07,226.99],"b":[null,null,null,null,null,null,null,29882,30893,27387,29813,33957]},"용인시 수지구":{"h":143931,"u":[494.8,465.56,314.68,314.06,320.56,353.21,361.49,307.17,319.87,293.15,308.74,341.11],"b":[81242,75871,45828,45506,46973,54831,56871,44008,47043,41478,44741,50065]},"화성시 병점구":{"h":83684,"u":[null,null,null,null,null,null,null,248.46,258.24,241.72,267.94,326.9],"b":[null,null,null,null,null,null,null,32752,34842,31472,36677,46403]},"양주시":{"h":154872,"u":[394.04,341.18,257.81,250.13,263.96,295.03,291.15,249.46,245.17,231.52,250.91,306.29],"b":[61656,53097,36748,35104,37499,44653,44260,34847,34622,31960,35746,44097]},"포천시":{"h":89992,"u":[268.33,233.74,177.63,183.59,199.35,226.14,223.87,179.8,175.11,161.59,172.86,206.2],"b":[41614,36495,25941,27371,30259,36676,37129,27433,27742,25560,27198,30903]},"안양시 동안구":{"h":142129,"u":[433.03,382.58,271.43,267.39,276.18,303.44,302.4,264.04,267.87,252.68,273.27,324.97],"b":[67562,58344,37654,36291,38344,44302,44045,35758,36589,33665,37685,46803]},"부천시 소사구":{"h":113329,"u":[391.67,331.6,244.07,240.47,254.3,277.74,267.39,237.09,235.92,226.2,244.22,307.71],"b":[61008,51083,33833,32975,35835,41065,38895,32433,32168,30401,34046,44526]},"용인시 기흥구":{"h":185470,"u":[452.55,399.74,285.06,283.91,293.75,323.82,324.32,275.11,283.92,263.33,284.56,337.48],"b":[73401,63768,40611,40233,42282,49468,49779,38479,40607,36320,40620,49200]},"화성시 동탄구":{"h":186542,"u":[null,null,null,null,null,null,null,288.91,297.78,283.33,312.5,373.99],"b":[null,null,null,null,null,null,null,40476,42557,39353,45501,57218]}}},"43":{"name":"충청북도","cities":{"진천군":{"h":63540,"u":[285.55,264.6,188.87,183.9,193.58,218.76,221.54,182.5,182.82,165.61,179.41,212.1],"b":[43319,40300,26492,26214,27875,33586,34664,26508,27227,24463,27031,31190]},"음성군":{"h":76097,"u":[253.43,233.11,168.34,168.15,181.64,209.34,214.83,173.77,173.04,158.37,171.18,202.6],"b":[38036,35500,23804,24365,26803,32610,34314,25513,26157,23876,25938,29683]},"영동군":{"h":32041,"u":[204.65,198.21,152.86,154.13,161.77,183.11,182.93,154.28,152.1,137.79,139.0,149.23],"b":[32358,31516,22931,24200,25984,30402,31921,24909,25757,23767,24076,23919]},"제천시":{"h":82407,"u":[253.3,233.15,181.96,187.84,199.76,225.47,226.35,187.72,186.05,169.93,175.59,196.05],"b":[36620,33668,25175,26967,29130,34830,35679,27242,27918,25375,26407,28040]},"옥천군":{"h":33719,"u":[230.13,225.65,167.56,169.17,178.05,204.45,206.95,172.33,168.52,150.81,154.37,170.75],"b":[36129,35775,24468,25541,27668,32927,34890,26939,27803,25082,25973,26748]},"괴산군":{"h":28313,"u":[194.63,177.52,146.17,148.42,161.87,182.75,177.45,143.23,139.04,125.8,128.66,146.47],"b":[32053,29299,22993,25098,27371,32618,33071,24978,25877,24505,24995,25050]},"청주시 상당구":{"h":106699,"u":[359.9,333.95,230.66,222.3,231.74,257.47,260.79,218.53,222.98,203.51,218.68,252.45],"b":[55991,51953,32745,31351,32849,38729,39919,30642,32051,28509,31242,35913]},"청주시 서원구":{"h":114948,"u":[308.52,288.24,201.2,195.22,203.4,224.77,230.1,193.46,201.82,186.93,204.12,242.2],"b":[45316,42424,27007,26323,27678,32476,33810,26022,27712,25189,28117,33381]},"청주시 흥덕구":{"h":184844,"u":[368.84,337.0,227.81,214.9,220.48,244.97,244.94,205.7,211.79,193.6,219.28,263.79],"b":[59165,53824,32749,30390,31474,36997,37444,28841,30311,27173,32211,39519]},"보은군":{"h":22862,"u":[203.09,189.45,151.41,157.87,168.53,190.66,187.37,154.21,149.36,134.47,136.46,153.59],"b":[32524,30733,23048,25641,28027,32858,33898,25751,26793,25132,25740,25767]},"증평군":{"h":26470,"u":[282.48,265.51,184.93,170.84,177.59,201.22,203.64,172.56,171.39,157.29,170.8,197.22],"b":[42637,40263,25687,23782,25001,29475,31334,24514,25005,22680,24882,28169]},"단양군":{"h":20882,"u":[192.45,177.78,150.33,158.04,169.03,192.32,185.23,153.04,144.93,131.0,130.55,144.83],"b":[31394,28948,23517,26243,28314,33337,33531,26247,27034,25617,26189,25873]},"청주시 청원구":{"h":119150,"u":[333.75,315.26,215.86,200.43,204.19,228.83,233.13,195.2,199.48,182.08,198.97,228.29],"b":[51260,48506,30483,27537,28530,33745,35230,27218,28341,25265,28425,32834]},"충주시":{"h":142563,"u":[285.27,267.33,189.54,187.68,197.52,219.67,223.22,186.8,187.25,171.37,183.8,211.92],"b":[42908,40602,26569,26699,28523,33587,34927,26904,27687,25146,27330,30575]}}},"44":{"name":"충청남도","cities":{"서산시":{"h":117607,"u":[306.26,285.75,206.46,195.71,203.68,225.76,225.75,191.15,192.54,179.51,190.42,224.64],"b":[46925,44270,29456,27719,29183,34136,34971,27598,28603,26451,28300,33098]},"서천군":{"h":36277,"u":[222.19,208.24,155.62,151.08,158.54,178.82,178.49,148.82,148.48,135.06,138.29,152.78],"b":[35873,34126,23908,24259,25184,29430,30894,24552,26378,24414,24892,25217]},"천안시 동남구":{"h":158419,"u":[318.19,300.24,212.99,202.85,210.02,231.72,236.16,198.43,204.61,188.31,206.5,237.45],"b":[48098,45310,29574,28033,29253,34538,35509,27317,28508,25721,29005,33416]},"천안시 서북구":{"h":236226,"u":[371.55,356.01,244.36,224.83,227.29,253.02,260.15,219.46,227.74,210.38,233.45,267.66],"b":[57260,55085,34596,30742,31178,36728,38492,29715,31573,28172,32600,38125]},"금산군":{"h":36662,"u":[198.25,178.31,144.36,147.42,159.3,181.61,177.81,147.74,141.34,129.08,132.27,154.57],"b":[32248,28809,22018,23811,26097,30764,31347,24681,25341,23935,24667,26203]},"부여군":{"h":40117,"u":[242.45,222.74,168.09,166.31,175.17,197.07,199.3,165.66,163.98,148.78,152.86,167.48],"b":[38651,35627,25234,26028,27439,32530,34283,26663,27717,25312,26066,26464]},"예산군":{"h":56134,"u":[269.63,238.29,183.29,182.21,193.66,214.32,211.17,181.83,178.04,166.89,175.03,209.06],"b":[41793,36445,25917,26504,28795,33629,33601,27221,27320,25762,27111,31555]},"아산시":{"h":234688,"u":[335.01,310.44,216.52,205.52,210.6,236.52,239.87,199.66,206.78,191.43,211.02,248.22],"b":[51365,47863,30057,28193,29185,34865,36133,27462,29051,26455,30193,36022]},"보령시":{"h":63865,"u":[281.69,248.7,183.88,181.61,190.75,213.62,214.09,176.69,179.32,164.99,174.38,205.43],"b":[43506,38559,26148,26448,27985,33265,34083,26119,27505,25153,26751,30499]},"계룡시":{"h":23191,"u":[386.87,327.29,246.69,246.57,259.29,287.23,284.43,242.4,244.02,229.96,248.81,310.27],"b":[57669,47368,32753,33057,35462,41486,41006,32624,32968,30923,33909,43342]},"홍성군":{"h":73158,"u":[287.24,273.16,195.87,190.25,195.79,219.07,223.44,185.28,188.63,173.0,185.03,208.45],"b":[43893,42103,27829,27130,28093,33134,34845,26931,28172,25572,27414,31278]},"태안군":{"h":42424,"u":[228.34,223.28,166.87,157.23,165.46,187.31,186.73,153.64,154.31,140.48,143.27,156.66],"b":[38793,38312,26819,26661,27032,32034,34371,27252,29939,28161,28561,27864]},"공주시":{"h":68999,"u":[254.39,234.47,173.82,171.48,179.65,201.91,203.95,168.45,167.26,151.98,161.18,183.49],"b":[39198,35959,25083,25370,26965,32053,33289,25507,26112,23737,25336,27527]},"논산시":{"h":76157,"u":[258.97,239.9,169.36,164.97,175.57,198.43,198.84,165.78,164.89,148.06,157.2,179.11],"b":[40307,37445,24420,24452,26469,31416,32480,25293,25896,23175,24807,27068]},"당진시":{"h":125211,"u":[303.11,267.1,198.24,193.44,206.98,229.19,222.11,193.59,190.43,181.62,194.03,246.87],"b":[46549,41221,28165,27549,30332,35280,34042,28133,28029,26719,28902,37336]},"청양군":{"h":21067,"u":[196.45,181.27,146.52,150.64,161.36,182.04,181.19,146.41,142.9,126.62,129.28,141.84],"b":[31807,29606,22575,24741,26437,30927,32311,24818,26192,24337,24734,24433]}}},"47":{"name":"경상북도","cities":{"포항시 북구":{"h":166436,"u":[347.06,303.81,219.35,213.67,220.79,240.59,236.87,209.97,212.15,202.05,215.39,279.63],"b":[52435,46069,29372,28457,30212,34347,33842,27952,28581,26963,29543,39928]},"구미시":{"h":250497,"u":[319.39,308.02,209.54,198.74,204.66,226.28,226.57,194.03,196.78,183.46,200.57,240.47],"b":[47003,46690,28753,26629,27996,32404,32617,26046,26650,24277,27368,33575]},"영천시":{"h":62638,"u":[245.81,239.45,172.52,173.36,179.83,200.38,202.2,171.21,171.03,156.52,162.45,183.6],"b":[35315,35999,23796,24122,25843,30163,31282,24133,24799,22604,23395,25243]},"상주시":{"h":63480,"u":[226.04,214.71,160.47,164.66,172.65,192.81,193.53,161.86,161.72,146.98,151.12,165.06],"b":[33507,32307,22537,23941,25829,30417,31188,23887,24491,22227,22863,23925]},"성주군":{"h":27968,"u":[207.43,193.57,143.04,146.46,157.89,180.36,178.65,149.37,143.87,128.9,133.78,155.38],"b":[33633,31783,21618,23128,26147,31323,32020,24552,24715,22500,23393,25415]},"경주시":{"h":176810,"u":[277.15,256.11,185.23,182.88,192.24,211.92,207.26,183.99,181.18,169.84,178.01,223.68],"b":[42078,39287,26028,25772,28046,32433,31662,26440,26044,24357,25707,33139]},"고령군":{"h":21174,"u":[222.62,205.26,153.09,151.95,165.06,183.71,179.13,150.52,144.92,132.01,137.1,164.74],"b":[33266,31856,21991,22785,25535,29920,30054,23222,23307,21576,22239,35856]},"칠곡군":{"h":73742,"u":[267.0,252.31,171.38,167.57,177.98,200.39,199.98,166.92,165.12,151.65,164.67,201.04],"b":[39600,38865,23576,23369,25589,30283,30623,23568,23775,21713,23766,28541]},"영양군":{"h":12450,"u":[167.24,164.04,138.09,144.85,145.97,161.53,158.86,136.44,133.6,122.4,121.29,122.93],"b":[26721,26864,21541,23469,24625,27368,29909,23304,25439,24859,24608,22361]},"울릉군":{"h":5102,"u":[209.86,195.63,146.43,158.77,159.85,172.78,164.88,148.33,158.06,142.26,142.25,158.82],"b":[33567,32065,22277,25208,25344,28697,27275,23272,25829,23037,22917,24180]},"포항시 남구":{"h":141682,"u":[301.92,290.21,193.56,186.96,190.97,209.92,208.58,184.39,185.4,173.15,185.86,226.91],"b":[45152,45170,26519,25438,26492,30412,30241,24936,25486,23475,25583,31716]},"안동시":{"h":104656,"u":[263.73,244.36,179.34,183.24,194.92,215.66,214.47,180.0,178.39,165.16,172.33,200.54],"b":[37674,35894,23961,24812,27024,31465,32043,25049,25300,23281,24256,27648]},"예천군":{"h":38619,"u":[260.48,225.19,176.84,178.73,189.56,206.76,199.64,178.28,173.3,164.53,169.51,210.64],"b":[40500,34551,24791,25949,28240,32240,31452,26284,26689,25604,26534,33267]},"경산시":{"h":181836,"u":[287.67,295.24,201.57,189.17,193.44,211.32,213.59,183.69,189.57,174.49,188.25,212.4],"b":[40470,43766,27532,25178,26161,29974,30832,24456,25744,23064,25408,28262]},"청도군":{"h":29341,"u":[190.32,188.09,145.7,146.7,156.07,176.94,176.87,149.75,144.05,128.17,129.52,138.66],"b":[30006,30359,22153,23260,25658,30380,31654,24389,24958,22810,22717,22195]},"울진군":{"h":37705,"u":[232.17,222.23,167.64,175.82,183.49,206.24,206.42,177.99,175.7,157.3,160.32,177.17],"b":[35459,34900,24565,26479,28695,34081,34690,27330,27691,24668,25106,26514]},"김천시":{"h":87040,"u":[270.06,259.16,186.7,185.23,191.99,213.47,215.34,180.95,182.12,166.88,175.58,199.83],"b":[39280,38689,25733,25788,27224,31834,32815,25255,26144,23889,25225,27781]},"의성군":{"h":35638,"u":[186.47,176.76,137.78,142.78,152.2,172.99,167.41,140.91,138.3,124.99,126.17,138.07],"b":[28900,27653,20249,21875,24059,28358,29248,22687,23712,22150,22251,22335]},"청송군":{"h":17922,"u":[187.57,178.98,147.99,164.15,172.93,190.56,183.96,150.29,148.45,133.68,135.85,145.5],"b":[28629,27596,21501,24401,26289,29520,31146,24361,25755,24342,24124,23462]},"영덕군":{"h":25495,"u":[199.64,191.23,144.72,151.32,157.55,178.09,174.05,146.82,140.87,127.56,129.67,146.61],"b":[33451,31638,21491,23291,25227,30132,30732,23911,25217,24023,23890,24333]},"봉화군":{"h":21788,"u":[163.12,154.42,135.63,142.0,145.91,163.26,163.86,136.29,134.56,123.3,123.01,125.91],"b":[27085,25787,21450,24107,26551,28662,30577,24021,26168,25438,25104,23090]},"영주시":{"h":65922,"u":[247.25,214.82,172.04,177.53,190.74,210.12,203.95,174.81,169.48,158.68,163.32,198.53],"b":[36114,31490,23749,25322,28090,32361,31732,25307,25257,23711,24578,28947]},"문경시":{"h":44349,"u":[234.74,221.66,164.34,170.0,177.92,200.77,200.6,169.51,165.06,150.31,152.92,168.31],"b":[36589,34993,24200,25691,27990,32971,33900,26299,26830,24585,25415,26641]}}},"48":{"name":"경상남도","cities":{"창원시 성산구":{"h":128507,"u":[378.46,327.71,231.64,221.62,235.5,258.05,247.86,219.96,217.11,208.91,229.65,303.47],"b":[58041,50646,31393,29605,32361,36801,34970,29465,29188,27858,31584,42950]},"창원시 마산회원구":{"h":97289,"u":[337.54,313.06,219.85,212.2,224.86,245.61,241.57,211.72,211.23,198.1,209.74,258.45],"b":[51418,48351,30215,28832,31334,35684,34863,28917,28925,26675,28672,36831]},"김해시":{"h":289848,"u":[373.86,348.94,243.97,224.01,234.98,256.5,250.76,223.87,224.14,214.0,230.01,288.78],"b":[57175,54844,34186,30081,32422,37163,36014,30322,30352,28602,31432,41196]},"창원시 마산합포구":{"h":104364,"u":[327.99,301.54,216.78,204.8,217.96,240.6,234.78,208.48,206.55,194.02,204.78,254.61],"b":[49677,46690,29870,27765,30857,35670,34496,28953,28582,26462,28489,36179]},"통영시":{"h":78186,"u":[282.75,273.18,196.9,178.98,186.24,210.82,212.09,180.44,183.22,167.68,175.75,198.9],"b":[42906,42905,28215,24940,26409,31587,32372,25496,26430,23824,25172,27704]},"고성군":{"h":36457,"u":[213.89,213.23,157.04,149.3,159.4,182.5,181.31,152.55,149.83,134.77,139.28,152.7],"b":[33259,34299,23708,23229,25427,30217,31058,24369,25025,22788,23428,23439]},"진주시":{"h":209008,"u":[320.65,306.93,218.02,205.1,214.1,235.16,231.89,204.18,203.96,190.29,201.32,243.2],"b":[48504,47903,30884,28299,30475,35229,34707,28584,28671,26200,28197,34679]},"의령군":{"h":19936,"u":[183.12,186.36,138.49,134.38,143.86,162.38,160.54,135.64,132.49,119.28,121.93,131.16],"b":[28731,30226,21092,21417,23507,27576,28269,22213,23089,21062,21302,20868]},"창녕군":{"h":40627,"u":[223.05,219.99,158.44,153.34,166.68,188.35,187.03,158.4,153.69,137.67,142.67,160.79],"b":[34321,35021,23218,23172,25988,30948,31448,24476,24617,22181,23617,24357]},"밀양시":{"h":71109,"u":[251.98,235.8,169.5,166.72,179.05,202.0,200.31,167.59,164.74,149.03,157.8,187.46],"b":[39128,37519,24498,24661,27469,32805,33271,25451,25943,23630,24990,28285]},"거제시":{"h":146678,"u":[320.72,321.48,229.53,203.87,209.92,234.81,234.63,202.17,205.75,188.91,199.77,232.08],"b":[48271,50802,33324,28355,29712,34842,35416,28408,29305,26661,28490,32630]},"창원시 의창구":{"h":123617,"u":[326.74,309.88,213.96,195.55,204.94,226.71,223.39,195.31,196.56,184.84,199.8,240.73],"b":[52324,50649,31592,28149,30162,34747,34404,28204,28798,26866,29341,35933]},"양산시":{"h":200395,"u":[371.12,356.32,256.15,233.72,239.02,259.1,254.56,230.32,232.22,220.23,233.58,285.54],"b":[55191,54987,35940,31088,32131,36341,35634,30464,31137,28832,31136,39560]},"함안군":{"h":38925,"u":[250.28,242.32,171.66,170.74,185.05,209.57,206.96,172.66,168.5,152.16,159.66,189.14],"b":[38178,38483,24686,25265,28483,34122,34347,26131,26324,23657,25204,28077]},"합천군":{"h":32566,"u":[170.35,171.89,132.94,132.49,140.23,157.79,157.6,135.62,131.67,118.5,119.24,125.89],"b":[26656,27613,20200,20910,22867,26659,27541,22046,22544,20465,20628,20017]},"남해군":{"h":30813,"u":[189.95,184.36,137.33,125.87,138.54,164.98,162.14,132.7,126.53,114.11,117.09,131.35],"b":[33101,33198,22862,22915,24743,30182,31243,24201,25420,23926,24030,22901]},"하동군":{"h":30581,"u":[188.24,180.79,141.1,136.54,149.86,169.85,168.27,141.09,138.02,124.17,125.42,137.47],"b":[29676,29194,21567,22171,24702,29207,30073,23447,24007,21762,21677,21177]},"거창군":{"h":40827,"u":[212.49,208.24,160.55,163.28,172.44,190.21,188.35,161.17,160.53,146.24,150.46,169.36],"b":[32526,32984,23541,24918,26847,30528,31124,24876,25959,23906,24614,25682]},"사천시":{"h":73539,"u":[274.21,267.48,190.55,175.17,184.81,208.39,208.2,177.77,178.12,163.57,173.92,203.42],"b":[41833,42243,27379,25142,26900,31653,32308,25635,26564,24131,25810,28980]},"산청군":{"h":25077,"u":[176.39,172.83,137.51,138.28,147.2,165.34,164.15,139.72,135.98,123.54,123.73,131.56],"b":[28213,27538,20710,21868,24637,28379,29304,23179,23970,21901,22073,21166]},"창원시 진해구":{"h":106783,"u":[356.18,329.73,229.89,209.98,220.76,242.49,237.49,209.36,211.33,199.11,215.14,270.7],"b":[54565,51897,31657,28279,30443,34821,33918,28294,28887,26899,29573,38207]},"함양군":{"h":27762,"u":[184.84,181.34,144.39,146.16,154.48,170.99,171.03,145.28,144.33,132.17,132.31,142.17],"b":[28029,28111,21265,22691,24072,27617,28713,22909,23939,22242,22314,21721]}}},"50":{"name":"제주특별자치도","cities":{"제주시":{"h":282439,"u":[344.68,334.05,239.02,197.49,206.02,235.82,null,203.43,203.1,187.59,198.46,255.42],"b":[58983,59413,38463,29324,31090,37962,null,30905,31417,28380,30615,40194]},"서귀포시":{"h":111253,"u":[330.21,330.98,245.33,187.1,187.1,214.97,null,186.39,187.94,176.31,192.43,235.87],"b":[58495,61393,42135,29197,28998,35290,null,29157,30096,27665,31042,37860]}}},"51":{"name":"강원특별자치도","cities":{"속초시":{"h":51830,"u":[318.14,281.21,213.03,216.66,223.36,242.32,236.77,211.0,208.07,194.43,199.78,236.88],"b":[45249,39900,28286,29072,30604,35088,33901,28383,28284,25995,26676,31846]},"화천군":{"h":15856,"u":[206.28,190.37,151.21,159.34,170.17,194.52,195.08,154.31,151.47,136.41,143.7,158.71],"b":[32459,30087,23027,25158,27368,33130,34293,24877,25978,23586,24580,25060]},"원주시":{"h":225196,"u":[325.92,307.07,217.41,211.51,219.84,249.46,256.3,214.57,215.65,197.0,208.35,229.03],"b":[48074,45024,29612,28844,30275,36680,38798,29505,29994,26807,28800,31410]},"영월군":{"h":27056,"u":[218.97,208.6,165.79,173.89,180.95,203.04,203.97,167.38,165.1,151.48,152.96,161.93],"b":[33504,32130,24615,26715,28223,33348,34710,27955,27163,25253,25777,25679]},"고성군":{"h":20984,"u":[218.68,211.78,150.01,160.87,157.86,183.42,186.69,162.06,153.69,138.5,142.28,159.01],"b":[35888,35279,23881,25020,25963,31140,33364,27022,27854,26444,26206,27531]},"춘천시":{"h":173799,"u":[315.66,282.02,206.46,210.25,222.49,247.77,246.52,205.63,205.41,190.44,204.06,240.34],"b":[46826,41689,28052,28982,31458,37305,37582,28464,28897,26292,28668,33531]},"정선군":{"h":25200,"u":[192.93,181.12,165.51,177.06,183.36,203.81,202.65,167.43,165.35,152.76,152.83,161.21],"b":[28270,26941,24321,27133,28645,33172,33856,25834,27008,25153,24932,24355]},"양양군":{"h":22509,"u":[236.36,219.0,161.49,171.78,172.82,196.06,194.62,167.09,161.44,149.44,152.46,169.5],"b":[36735,34136,23664,25719,26502,31365,32045,25336,26004,24523,24614,26234]},"강릉시":{"h":139685,"u":[295.02,265.3,190.97,197.71,204.9,225.92,224.25,195.38,192.49,177.66,184.34,219.04],"b":[43998,39987,26386,27875,29513,34369,34427,27838,27984,25519,26451,31091]},"동해시":{"h":55603,"u":[289.95,281.92,199.53,205.24,207.25,229.8,232.16,198.24,200.96,182.69,190.9,217.52],"b":[41320,41858,26806,28158,28743,33460,34330,26996,28240,25309,26680,29441]},"태백시":{"h":25705,"u":[195.38,189.3,179.4,194.86,201.88,225.58,229.37,191.97,191.17,172.71,172.4,175.08],"b":[24226,24489,23916,27026,28481,33577,34720,26543,27157,24124,23742,22473]},"인제군":{"h":23164,"u":[205.07,185.44,152.48,163.5,172.38,194.42,193.43,155.78,152.08,138.04,141.56,151.66],"b":[33027,29045,23104,25910,27509,32888,33736,24994,25927,23799,24263,24529]},"횡성군":{"h":34338,"u":[221.42,204.16,165.25,173.26,181.82,202.86,204.16,166.0,162.66,149.82,153.55,167.68],"b":[33960,31606,24779,27116,28762,33778,35223,26668,27252,25499,26271,26561]},"삼척시":{"h":45681,"u":[233.25,228.74,168.18,174.88,174.86,194.08,197.18,169.5,169.79,152.49,157.51,166.86],"b":[35006,34818,23708,25409,25962,30032,31616,24776,26426,24162,24913,24823]},"홍천군":{"h":50386,"u":[226.02,202.77,163.86,171.49,180.22,202.74,201.48,161.78,160.6,148.33,154.27,169.92],"b":[34798,31358,24398,26432,28109,33417,34301,25505,26503,24802,25878,26360]},"철원군":{"h":25846,"u":[233.02,200.79,165.44,176.87,194.38,222.29,212.96,173.83,161.01,148.15,153.96,182.22],"b":[37846,32439,26062,28734,31988,38638,38133,29177,29624,27868,28157,30664]},"양구군":{"h":14007,"u":[221.32,207.86,162.23,171.55,179.83,202.27,203.49,165.47,161.0,146.7,150.7,162.17],"b":[34144,32126,24097,26312,27842,32998,34482,25778,26945,25000,25207,25457]},"평창군":{"h":34958,"u":[185.7,171.56,156.35,165.46,173.43,197.3,195.7,160.67,153.17,142.04,142.4,150.1],"b":[27797,26083,23587,25974,27511,32926,33442,25533,25671,24184,24229,23532]}}},"52":{"name":"전북특별자치도","cities":{"남원시":{"h":53527,"u":[222.79,205.63,161.41,160.7,171.23,189.76,187.67,158.89,157.47,145.74,149.44,171.42],"b":[33858,31933,23536,24481,25965,29889,30900,24662,25418,23728,24516,25905]},"김제시":{"h":54538,"u":[227.36,203.81,157.25,151.5,163.37,182.79,179.31,155.35,151.11,140.45,144.4,175.13],"b":[36211,32803,23587,23791,25498,29368,30014,24996,25865,24494,24845,27833]},"완주군":{"h":63057,"u":[283.5,262.05,194.22,184.55,193.29,215.78,216.64,180.6,181.73,166.31,178.32,209.06],"b":[44068,40989,28006,27290,28713,33012,34678,27179,28717,27018,28581,31746]},"임실군":{"h":18902,"u":[161.59,154.65,125.76,126.84,135.15,153.95,153.61,129.66,126.12,114.56,113.67,118.06],"b":[27487,26243,20454,22224,23296,26391,28278,23200,24955,23195,24065,21671]},"무주군":{"h":17275,"u":[181.76,173.08,144.54,151.23,158.81,176.27,174.51,148.01,145.04,133.85,132.68,142.44],"b":[29252,28412,22428,24880,26510,29943,31174,25109,26319,25071,25400,24306]},"장수군":{"h":15197,"u":[151.77,147.4,129.04,131.74,139.64,158.4,158.53,131.51,128.08,116.65,115.46,117.94],"b":[25991,25332,20933,23193,24224,27370,29557,23790,25667,24123,24322,21496]},"고창군":{"h":35485,"u":[219.25,206.54,159.72,155.99,164.07,182.73,189.48,158.63,158.28,144.64,147.46,162.59],"b":[35164,33690,24535,24730,26157,30179,32339,25997,27316,24882,25245,25851]},"부안군":{"h":33110,"u":[225.58,209.26,159.9,151.43,160.61,181.25,179.12,151.55,147.85,135.56,138.38,158.71],"b":[37931,35598,25481,25341,26506,30344,31387,26343,28328,26717,27077,28113]},"전주시 완산구":{"h":187731,"u":[343.32,321.8,230.02,216.34,221.05,242.97,247.64,211.24,218.8,200.68,214.25,244.28],"b":[51068,48255,32010,29400,30150,34750,36029,28525,30148,27032,29323,33389]},"익산시":{"h":172703,"u":[302.2,273.27,197.45,189.51,196.61,218.72,221.2,186.04,190.33,175.04,187.84,220.71],"b":[45705,40833,27307,26405,27643,32295,33479,26077,27583,25094,27376,31383]},"정읍시":{"h":70320,"u":[246.46,229.95,169.92,164.93,172.04,193.67,195.87,164.8,165.21,151.11,156.76,173.11],"b":[37497,35119,24454,24471,25595,29663,31052,24957,26405,24152,25028,25992]},"순창군":{"h":18372,"u":[201.93,188.15,150.09,150.36,159.19,178.76,180.8,151.46,150.02,135.0,138.11,149.95],"b":[31739,29680,22631,23673,25043,29504,30455,24557,25868,23387,24209,24104]},"진안군":{"h":17560,"u":[161.59,154.82,133.52,138.43,145.18,162.1,160.62,135.79,134.06,122.63,120.74,122.95],"b":[25957,24998,20928,22939,24191,27407,28826,23348,24679,23007,23171,21315]},"전주시 덕진구":{"h":179504,"u":[357.25,329.15,237.21,222.93,228.86,250.64,252.15,218.23,224.04,208.5,223.23,262.32],"b":[54280,50134,33380,30712,31900,36563,37188,29987,31425,28593,31282,37318]},"군산시":{"h":167426,"u":[312.8,301.72,213.93,198.89,201.88,223.77,228.5,195.77,201.85,186.25,194.95,215.95],"b":[46237,45559,30052,27254,27731,32021,33627,27036,28646,25972,27314,29393]}}},"12":{"name":"전남광주통합특별시","cities":{"강진군":{"h":23368,"u":[209.93,200.92,153.62,146.74,155.95,177.49,179.71,150.9,148.14,135.48,137.75,153.71],"b":[34038,33785,23699,23643,25077,29629,31001,24668,25694,23521,24077,24241]},"함평군":{"h":21012,"u":[200.4,187.14,148.86,143.8,149.58,167.92,168.89,140.14,140.34,129.39,130.22,143.79],"b":[32569,30934,23141,23508,24349,27972,29358,23675,25170,23342,23588,23387]},"완도군":{"h":31497,"u":[229.08,226.9,174.11,158.81,168.02,191.9,194.45,162.79,161.87,147.55,149.19,161.17],"b":[37939,39025,28296,26492,27676,33284,34916,27480,28478,26330,26407,26047]},"여수시":{"h":166738,"u":[312.35,297.92,214.04,193.37,199.72,222.4,222.5,190.56,193.78,181.36,191.64,226.3],"b":[48178,47518,31088,27407,28619,33393,33914,27144,28336,26216,28389,32433]},"서구":{"h":162363,"u":[354.39,344.12,240.41,215.68,216.24,238.38,243.75,211.12,217.14,202.62,217.42,240.62],"b":[52948,52470,33887,29080,29162,33576,34904,28299,29862,26886,29848,32741]},"해남군":{"h":43638,"u":[227.04,215.34,164.19,157.92,169.33,194.66,196.66,162.34,160.22,145.71,147.95,167.16],"b":[37175,36329,25656,25504,27636,34251,35445,27158,27641,25121,25416,26132]},"광양시":{"h":97587,"u":[328.66,301.2,213.19,194.62,204.18,225.3,221.23,195.72,196.41,187.75,201.42,251.02],"b":[50350,47243,29988,26904,28772,32996,32406,27221,27720,26421,28989,36505]},"곡성군":{"h":19538,"u":[186.33,177.7,140.51,139.02,148.86,168.26,167.97,139.64,137.67,124.78,125.81,135.67],"b":[30512,29187,22131,23256,25233,28935,30177,24320,25431,23016,23473,22609]},"영광군":{"h":33644,"u":[237.15,227.17,170.8,163.27,172.61,194.99,198.65,164.65,164.45,149.76,153.23,170.11],"b":[38180,37646,26236,25555,27021,32170,33604,26549,28055,25526,26206,27006]},"목포시":{"h":128194,"u":[339.71,321.72,227.35,207.89,213.59,237.79,241.29,206.48,212.22,196.04,205.08,238.21],"b":[50973,49577,31537,27891,28971,34012,34873,27791,29046,26168,27726,32212]},"나주시":{"h":77945,"u":[300.89,273.77,205.07,198.64,202.14,221.25,216.35,193.51,190.83,182.39,193.19,240.14],"b":[45981,42192,28978,28015,29056,33134,32559,28000,27902,26609,28521,35758]},"동구":{"h":73174,"u":[315.51,278.74,211.74,196.94,208.82,227.67,220.11,199.19,196.69,191.52,205.95,260.73],"b":[47751,42501,29238,26966,29330,33357,31874,27619,27295,26281,28810,37659]},"광산구":{"h":216649,"u":[375.75,364.33,257.17,228.38,228.53,251.15,255.69,219.87,228.03,212.26,229.12,256.34],"b":[56559,55700,36545,30799,30664,35345,36574,29598,31133,28080,31032,34738]},"구례군":{"h":17616,"u":[196.37,187.99,143.86,142.28,153.91,176.0,174.22,142.98,139.4,125.5,126.07,138.5],"b":[33535,31625,22939,23999,25632,30422,31775,25300,26196,24275,24510,23300]},"진도군":{"h":20962,"u":[219.98,217.07,163.46,151.77,161.5,187.22,191.38,159.33,157.9,142.84,142.31,152.84],"b":[35618,36348,25555,24127,25963,31507,33253,26217,27031,24329,24269,23795]},"신안군":{"h":23623,"u":[174.47,174.84,134.84,125.14,132.22,157.77,162.86,133.61,129.77,117.16,113.43,115.98],"b":[33231,33453,24256,24473,24970,30100,32861,27294,29636,26902,27456,24550]},"순천시":{"h":160378,"u":[340.51,336.97,238.11,213.33,217.67,239.72,244.13,208.13,215.05,199.82,212.61,238.27],"b":[52697,53776,35080,30095,30830,35605,36976,29232,31056,28218,30673,33629]},"남구":{"h":114958,"u":[359.69,336.22,242.09,227.72,235.21,258.11,260.34,220.87,228.35,211.98,227.51,266.12],"b":[55169,52930,34614,31742,32737,37852,38639,30455,32077,29322,31970,36939]},"고흥군":{"h":46461,"u":[214.85,211.27,159.53,148.41,156.67,178.43,178.21,151.13,148.73,137.55,138.8,151.89],"b":[34843,35521,25226,24124,25510,30333,31563,25179,26519,23996,24535,24091]},"보성군":{"h":27524,"u":[199.65,193.47,150.7,144.28,155.1,173.66,173.61,143.36,141.5,129.41,130.82,141.11],"b":[31720,31521,23257,23489,25361,29479,30648,23939,24860,23143,23107,21983]},"화순군":{"h":40145,"u":[237.26,230.15,173.58,165.2,173.97,192.91,194.95,165.99,165.88,154.24,158.41,178.5],"b":[35531,35303,24936,24088,25689,29504,30786,24657,25548,23658,24344,26016]},"장흥군":{"h":25235,"u":[215.6,208.91,160.22,150.38,160.08,180.25,181.75,151.97,151.74,138.92,141.04,154.56],"b":[34509,35358,24974,24136,25674,30136,31554,24867,25817,23824,24063,23909]},"담양군":{"h":27280,"u":[216.71,209.07,160.17,152.15,164.57,189.62,189.25,152.98,147.88,134.51,138.16,152.81],"b":[37331,36448,26229,26492,28123,33258,35117,28025,29333,26926,27310,26461]},"무안군":{"h":57963,"u":[339.04,291.09,219.1,206.54,220.12,246.34,234.81,211.09,207.58,199.58,213.16,282.53],"b":[56448,48558,32952,31431,33980,39567,37566,32941,32936,32010,34586,45318]},"장성군":{"h":31615,"u":[215.92,201.36,155.77,149.29,160.21,181.49,161.37,133.28,130.94,120.23,123.34,139.23],"b":[35031,33167,24190,24264,25817,30009,27691,22421,23317,21478,21908,22317]},"북구":{"h":249498,"u":[339.3,307.66,222.23,210.08,219.26,239.05,236.81,205.52,209.99,199.66,215.07,266.13],"b":[49875,46154,30060,27775,29622,33801,33498,27253,28071,26173,28995,36685]},"영암군":{"h":42083,"u":[237.43,223.6,166.43,152.37,160.18,180.84,181.46,155.27,153.65,141.13,145.74,168.5],"b":[35457,33820,23864,22261,23678,27752,28480,23140,23639,21490,22235,24548]}}}}}</script>
+<script>
+(function(){
+  'use strict';
+
+  /* ---------------- data ---------------- */
+  var DATA = JSON.parse(document.getElementById('kepco-data').textContent);
+  var ORDER = ['11','26','27','28','30','31','36','41','51','43','44','52','12','47','48','50'];
+  // 프록시 서버 주소. GitHub Pages처럼 다른 주소에 올린 화면은 <meta name="dongne-api">에 적힌
+  // Worker 주소를 쓰고, Worker가 직접 서비스하는 화면은 같은 주소의 /api를 쓴다.
+  var apiMeta = document.querySelector('meta[name="dongne-api"]');
+  var API_ROOT = (apiMeta && apiMeta.content ? apiMeta.content : '/api').replace(/\/+$/, '');
+  var liveMetros = {};               // 프록시에서 최신 데이터를 받은 시도 (없으면 페이지에 저장된 데이터 사용)
+
+  /* ---------------- tariff (주택용 저압) ---------------- */
+  var TAR = { base:[910,1600,7300], rate:[120,214.6,307.3], climate:9, fuel:5, vat:0.10, fund:0.027 };
+  function tiers(m){ return (m===7||m===8) ? [300,450] : [200,400]; }
+  function tierOf(k,m){ var t=tiers(m); return k<=t[0]?0:(k<=t[1]?1:2); }
+  function billFor(k,m){
+    k=Math.max(0,k); var t=tiers(m), e=0;
+    e += Math.min(k,t[0])*TAR.rate[0];
+    if(k>t[0]) e += (Math.min(k,t[1])-t[0])*TAR.rate[1];
+    if(k>t[1]) e += (k-t[1])*TAR.rate[2];
+    var sub = TAR.base[tierOf(k,m)] + Math.floor(e) + Math.floor(k*TAR.climate) + Math.floor(k*TAR.fuel);
+    var vat = Math.round(sub*TAR.vat);
+    var fund = Math.floor(sub*TAR.fund/10)*10;
+    return Math.floor((sub+vat+fund)/10)*10;
+  }
+  function kwhForBill(b,m){
+    var lo=0, hi=5000;
+    for(var i=0;i<50;i++){ var mid=(lo+hi)/2; if(billFor(mid,m)<b) lo=mid; else hi=mid; }
+    return Math.round(hi);
+  }
+
+  /* ---------------- helpers ---------------- */
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function fmt(n){ return Math.round(n).toLocaleString('ko-KR'); }
+  function won(n){ return fmt(n)+'원'; }
+  function ym(s){ var p=s.split('-'); return { y:+p[0], m:+p[1] }; }
+  function ymLabel(s){ var o=ym(s); return o.y+'년 '+o.m+'월'; }
+  function monthsOf(code){ return DATA.metros[code].months || DATA.months; }
+  function cityObj(code,city){ return DATA.metros[code].cities[city]; }
+  function sortKo(a){ return a.slice().sort(function(x,y){ return x.localeCompare(y,'ko'); }); }
+  function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+  function niceStep(raw){ var p=Math.pow(10,Math.floor(Math.log10(raw))), n=raw/p; return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p; }
+  function axis(max,count){ var step=niceStep(max/(count||4)); var top=Math.ceil(max/step)*step; var t=[]; for(var v=0; v<=top+1e-9; v+=step) t.push(v); return { top:top, ticks:t }; }
+  function compact(v){ return v>=10000 ? (Math.round(v/1000)/10)+'만' : fmt(v); }
+
+  function metroSeries(code,key){
+    var cs=DATA.metros[code].cities, n=monthsOf(code).length, out=[];
+    for(var i=0;i<n;i++){
+      var s=0,w=0;
+      for(var c in cs){ var v=cs[c][key][i]; if(v!=null){ s+=v*cs[c].h; w+=cs[c].h; } }
+      out.push(w?s/w:null);
+    }
+    return out;
+  }
+  function metroLatest(code,key){ var s=metroSeries(code,key); return s[s.length-1]; }
+  function interp(arr){
+    var a=arr.slice(), n=a.length;
+    for(var i=0;i<n;i++){
+      if(a[i]!=null) continue;
+      var l=i-1; while(l>=0&&a[l]==null) l--;
+      var r=i+1; while(r<n&&arr[r]==null) r++;
+      if(l>=0&&r<n) a[i]=a[l]+(arr[r]-a[l])*(i-l)/(r-l);
+      else if(l>=0) a[i]=a[l]; else if(r<n) a[i]=arr[r];
+    }
+    return a;
+  }
+  // 빈 달은 시도 추이에 맞춰 채우고, 그래도 비면 앞뒤 달로 보간 (연간 합계용)
+  function filledCity(code,city,key){
+    var s=cityObj(code,city)[key], m=metroSeries(code,key), ratio=[], filled=false;
+    for(var i=0;i<s.length;i++) if(s[i]!=null&&m[i]!=null) ratio.push(s[i]/m[i]);
+    var k = ratio.length ? ratio.reduce(function(a,b){return a+b;},0)/ratio.length : 1;
+    var out = s.map(function(v,i){ if(v!=null) return v; filled=true; return m[i]!=null ? m[i]*k : null; });
+    return { values: interp(out), filled: filled };
+  }
+
+  /* ---------------- state ---------------- */
+  var S = { metro:'11', city:'마포구', month:9, mode:'kwh', value:310, members:2, housing:'apt', example:true };
+  var V = { unit:'u', trend:'usage', done:{} };
+  var R = null;   // derived results
+
+  (function initMonth(){ var d=new Date(); var pm=d.getMonth(); S.month = pm===0 ? 12 : pm; })();
+
+  /* ---------------- form ---------------- */
+  var elMetro=$('metro'), elCity=$('city'), elValue=$('value'), elMonth=$('month'), elMembers=$('members'), elHousing=$('housing');
+
+  function fillMetros(){
+    elMetro.innerHTML = ORDER.filter(function(c){ return DATA.metros[c]; }).map(function(c){
+      return '<option value="'+c+'">'+esc(DATA.metros[c].name)+'</option>';
+    }).join('');
+    elMetro.value=S.metro;
+  }
+  function fillCities(){
+    var names=sortKo(Object.keys(DATA.metros[S.metro].cities));
+    elCity.innerHTML = names.map(function(n){ return '<option>'+esc(n)+'</option>'; }).join('');
+    if(names.indexOf(S.city)<0) S.city=names[0];
+    elCity.value=S.city;
+  }
+  function fillMonths(){
+    var h=''; for(var m=1;m<=12;m++) h+='<option value="'+m+'">'+m+'월'+((m===7||m===8)?' (하계 누진 완화)':'')+'</option>';
+    elMonth.innerHTML=h; elMonth.value=String(S.month);
+  }
+  function setMode(mode){
+    S.mode=mode;
+    $('mode-kwh').setAttribute('aria-pressed', mode==='kwh');
+    $('mode-bill').setAttribute('aria-pressed', mode==='bill');
+    $('value-unit').textContent = mode==='kwh' ? 'kWh' : '원';
+  }
+  function parseValue(){ var v=parseFloat(String(elValue.value).replace(/[^0-9.]/g,'')); return isFinite(v)?v:NaN; }
+  function currentKwh(){
+    var v=parseValue(); if(!(v>0)) return null;
+    return S.mode==='kwh' ? v : kwhForBill(v,S.month);
+  }
+
+  elMetro.addEventListener('change',function(){ S.metro=elMetro.value; fillCities(); markEdited(); drawHero(); setChip(); loadRegion(S.metro); });
+  elCity.addEventListener('change',function(){ S.city=elCity.value; markEdited(); drawHero(); });
+  elMonth.addEventListener('change',function(){ S.month=+elMonth.value; markEdited(); drawHero(); });
+  elValue.addEventListener('input',function(){ markEdited(); drawHero(); });
+  [elMembers,elHousing].forEach(function(el){ el.addEventListener('change',markEdited); });
+  [$('mode-kwh'),$('mode-bill')].forEach(function(b){
+    b.addEventListener('click',function(){
+      var k=currentKwh(), m=b.getAttribute('data-mode'); if(m===S.mode) return;
+      setMode(m);
+      if(k){ elValue.value = m==='kwh' ? Math.round(k) : billFor(k,S.month); }
+      markEdited(); drawHero();
+    });
+  });
+  function markEdited(){ if(S.example){ S.example=false; $('example-note').textContent='입력값은 이 화면에서만 쓰이고 저장되지 않아요.'; } }
+
+  function applyForm(){
+    var v=parseValue(), err=$('value-err');
+    var bad = !(v>0) || (S.mode==='kwh' && v>3000) || (S.mode==='bill' && (v<1500 || v>2000000));
+    if(bad){
+      err.textContent = S.mode==='kwh' ? '사용량을 1~3,000kWh 사이 숫자로 입력해 주세요.' : '요금을 1,500~2,000,000원 사이 숫자로 입력해 주세요.';
+      err.hidden=false; elValue.focus(); return false;
+    }
+    err.hidden=true;
+    S.value=v; S.members=+elMembers.value; S.housing=elHousing.value;
+    compute(); renderCompare(); renderTips(); syncDlLabels(); setChip();
+    return true;
+  }
+  $('form').addEventListener('submit',function(e){ e.preventDefault(); if(applyForm()) go('compare'); });
+
+  /* ---------------- derive ---------------- */
+  function compute(){
+    var code=S.metro, city=S.city, mo=monthsOf(code), L=mo.length-1, c=cityObj(code,city);
+    var kwh = S.mode==='kwh' ? S.value : kwhForBill(S.value,S.month);
+    var bill = S.mode==='bill' ? S.value : billFor(kwh,S.month);
+    // 입력한 달 = 오늘 기준으로 가장 최근의 그 달(예: 11월에 5월을 넣으면 올해 5월, 12월을 넣으면 작년 12월).
+    // 그 달 한전 데이터가 있으면 같은 달끼리 비교하고, 아직 공개 전이면 가장 최근 공개월과 비교한다.
+    var now=new Date(), uy = S.month<=now.getMonth()+1 ? now.getFullYear() : now.getFullYear()-1;
+    var userYM = uy+'-'+(S.month<10?'0':'')+S.month, ci=mo.indexOf(userYM);
+    var exact = ci>=0 && c.u[ci]!=null && c.b[ci]!=null;
+    if(!exact) ci=L;
+    var cu=c.u[ci], cb=c.b[ci], mu=metroSeries(code,'u')[ci], mb=metroSeries(code,'b')[ci];
+    var si=-1; for(var i=0;i<mo.length;i++) if(ym(mo[i]).m===S.month) si=i;
+    var fu=filledCity(code,city,'u'), fb=filledCity(code,city,'b');
+    var refU = si>=0 ? fu.values[si] : null;
+    var ratio = refU ? kwh/refU : kwh/(fu.values.reduce(function(a,b){return a+b;},0)/fu.values.length);
+    var myMonthly = fu.values.map(function(u,i){ var k=u*ratio; return { k:k, b:billFor(k, ym(mo[i]).m) }; });
+    R = {
+      code:code, city:city, metroName:DATA.metros[code].name, months:mo, latest:mo[L], L:ci, cmp:mo[ci], exact:exact, userYM:userYM,
+      kwh:kwh, bill:bill, cu:cu, cb:cb, ch:c.h, mu:mu, mb:mb,
+      diff:(kwh-cu)/cu, diffBill:(bill-cb)/cb,
+      seasonIdx:si, seasonRaw: si>=0 ? c.u[si] : null, seasonFilled: si>=0 && c.u[si]==null,
+      fu:fu, fb:fb, myMonthly:myMonthly,
+      myAnnual: myMonthly.reduce(function(a,o){return a+o.b;},0),
+      cityAnnual: fb.values.reduce(function(a,b){return a+b;},0),
+      myAnnualK: myMonthly.reduce(function(a,o){return a+o.k;},0),
+      cityAnnualK: fu.values.reduce(function(a,b){return a+b;},0)
+    };
+  }
+
+  /* ---------------- steps ---------------- */
+  var STEPS=['input','compare','tips'];
+  function go(step, noScroll){
+    STEPS.forEach(function(s){ $('step-'+s).hidden = s!==step; });
+    document.querySelectorAll('.step-btn').forEach(function(b){
+      if(b.getAttribute('data-go')===step) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current');
+    });
+    if(step==='compare') requestAnimationFrame(drawTrend);
+    if(step==='input') requestAnimationFrame(drawHero);
+    if(!noScroll) window.scrollTo({ top:0, behavior:'auto' });
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-go]'); if(!b) return;
+    var to=b.getAttribute('data-go');
+    if(to!=='input' && !$('step-input').hidden && !applyForm()) return;
+    go(to);
+  });
+
+  /* ---------------- hero chart ---------------- */
+  function drawHero(){
+    var wrap=$('hero-chart'); if(!wrap.clientWidth) return;
+    var code=S.metro, mo=monthsOf(code), L=mo.length-1, cs=DATA.metros[code].cities;
+    var rows=Object.keys(cs).map(function(n){ return { n:n, v:cs[n].u[L] }; }).filter(function(r){ return r.v!=null; }).sort(function(a,b){ return a.v-b.v; });
+    var me=currentKwh();
+    var W=wrap.clientWidth, H=W<480?210:240, pl=40, pr=8, pt=34, pb=22;
+    var max=Math.max(me||0, rows[rows.length-1].v)*1.06, ax=axis(max,4);
+    var y=function(v){ return pt+(H-pt-pb)*(1-v/ax.top); };
+    var n=rows.length, gap=n>30?2:3, bw=Math.max(2,((W-pl-pr)-gap*(n-1))/n);
+    if(n===1) bw=Math.min(bw,80);
+    var g='';
+    ax.ticks.forEach(function(t){ g+='<line class="grid" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(t)+'" y2="'+y(t)+'"/><text x="'+(pl-6)+'" y="'+(y(t)+4)+'" text-anchor="end">'+fmt(t)+'</text>'; });
+    var hx=null, hv=null;
+    rows.forEach(function(r,i){
+      var x=pl+i*(bw+gap), sel=r.n===S.city;
+      g+='<rect class="'+(sel?'b-hi':'b')+'" x="'+x.toFixed(1)+'" y="'+y(r.v).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(y(0)-y(r.v)).toFixed(1)+'"><title>'+esc(r.n)+' '+fmt(r.v)+'kWh</title></rect>';
+      if(sel){ hx=x+bw/2; hv=r.v; }
+    });
+    g+='<line class="axis" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'"/>';
+    if(hx!=null){
+      var anchor = hx<pl+60?'start':(hx>W-pr-60?'end':'middle');
+      g+='<line class="axis" x1="'+hx+'" x2="'+hx+'" y1="'+(pt-8)+'" y2="'+y(hv)+'" stroke-dasharray="2 3"/>';
+      g+='<text class="lbl" x="'+hx+'" y="'+(pt-14)+'" text-anchor="'+anchor+'">'+esc(S.city)+' '+fmt(hv)+'</text>';
+    }
+    if(me){
+      var ym_=y(me);
+      var ly = ym_-6;
+      if(ly < pt+4 || (hx!=null && Math.abs(ly-(pt-14))<14)) ly = ym_+15;
+      g+='<line class="ref-me" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ym_+'" y2="'+ym_+'"/>';
+      g+='<text class="lbl-me" x="'+(W-pr)+'" y="'+ly+'" text-anchor="end">우리 집 '+fmt(me)+'</text>';
+    }
+    g+='<text x="'+(pl)+'" y="'+(H-4)+'" text-anchor="start">적게 쓰는 시군구</text><text x="'+(W-pr)+'" y="'+(H-4)+'" text-anchor="end">많이 쓰는 시군구</text>';
+    wrap.innerHTML='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+g+'</svg>';
+
+    $('hero-cap-l').textContent = DATA.metros[code].name+' '+n+'개 시군구 가구 평균 (kWh)';
+    $('hero-cap-r').textContent = ymLabel(mo[L])+' 한전 공개';
+    $('ro-me').innerHTML = me ? fmt(me)+'<small>kWh</small>' : '<span class="faint">입력 전</span>';
+    $('ro-city-k').textContent = S.city+' 평균';
+    $('ro-city').innerHTML = fmt(cs[S.city].u[L])+'<small>kWh</small>';
+    $('ro-metro-k').textContent = DATA.metros[code].name+' 평균';
+    $('ro-metro').innerHTML = fmt(metroLatest(code,'u'))+'<small>kWh</small>';
+  }
+
+  /* ---------------- compare ---------------- */
+  function pct(d){ var p=Math.round(Math.abs(d)*100); return p+'%'; }
+  function diffWord(d){ return Math.abs(d)<0.03 ? 'even' : (d<0?'under':'over'); }
+
+  function renderCompare(){
+    var r=R, w=diffWord(r.diff);
+    $('cmp-kicker').textContent = r.metroName+' '+r.city+' · '+S.month+'월 우리 집 '+fmt(r.kwh)+'kWh';
+    $('cmp-title').innerHTML = w==='even'
+      ? esc(r.city)+' 가구 평균과 <span class="hl">비슷하게</span> 썼어요'
+      : esc(r.city)+' 가구 평균보다 <span class="hl'+(w==='over'?' over':'')+'">'+pct(r.diff)+' '+(w==='over'?'더':'적게')+'</span> 썼어요';
+    var basis = '<span class="chip"><i class="dot"></i>비교 기준 '+ymLabel(r.cmp)+(r.exact?' (입력한 달)':' (가장 최근 공개월)')+'</span>'
+      + '<span class="chip">'+esc(r.city)+' '+fmt(r.ch)+'가구</span>'
+      + '<span class="chip'+(liveMetros[r.code]?' live':'')+'"><i class="dot"></i>'+(liveMetros[r.code]?'한전 API 실시간':'한전 API 저장 데이터')+'</span>';
+    $('cmp-basis').innerHTML = basis;
+
+    var pillCls = w==='even'?'pill even':(w==='over'?'pill over':'pill');
+    var billNote = S.mode==='kwh' ? '요금표 기준 추정' : '입력한 요금';
+    $('tiles').innerHTML =
+      tile('me','우리 집', fmt(r.kwh), 'kWh', won(r.bill)+' · '+billNote) +
+      tile('',r.city+' 평균', fmt(r.cu), 'kWh', won(r.cb)) +
+      tile('',r.metroName+' 평균', fmt(r.mu), 'kWh', won(r.mb)) +
+      '<div class="tile"><span class="k">'+esc(r.city)+' 평균 대비</span><span class="'+pillCls+'">'+(w==='even'?'±':(r.diff<0?'−':'+'))+pct(r.diff)+'</span><span class="s">'+billCmp(r)+'</span></div>';
+
+    // 계절 보정 안내
+    var sm=S.month, sh='';
+    if(r.exact){
+      sh = '<i class="mark"></i><p>입력한 달과 같은 '+ymLabel(r.cmp)+' 한전 데이터와 비교했어요. 한전 데이터는 '+ymLabel(r.latest)+'까지 공개되어 있어요.</p>';
+    } else if(r.seasonIdx>=0){
+      var sv = r.fu.values[r.seasonIdx], sd=(r.kwh-sv)/sv, sy=ym(r.months[r.seasonIdx]).y;
+      sh = '<i class="mark"></i><p>'+ymLabel(r.userYM)+' 데이터는 아직 공개되지 않아 가장 최근 공개월인 '+ymLabel(r.cmp)+'과 비교했어요. 계절을 맞춰 보면 '
+        + sy+'년 '+sm+'월 '+esc(r.city)+' 가구 평균은 <strong class="num">'+fmt(sv)+'kWh</strong>'+(r.seasonFilled?'(추정)':'')+'였고, 우리 집은 이보다 <strong>'
+        + pct(sd)+' '+(Math.abs(sd)<0.03?'차이로 비슷해요':(sd<0?'적어요':'많아요'))+'</strong>.</p>';
+    } else {
+      sh = '<i class="mark"></i><p>'+ymLabel(r.userYM)+' 데이터는 아직 공개되지 않아 가장 최근 공개월인 '+ymLabel(r.cmp)+'과 비교했어요.</p>';
+    }
+    $('season').innerHTML = sh;
+
+    renderBars(); renderRank();
+    $('trend-title').textContent = r.city+' 최근 12개월';
+    $('trend-sub').textContent = ymLabel(r.months[0])+' ~ '+ymLabel(r.latest)+' · 한전 가구 평균';
+    var gap = r.fu.filled || r.fb.filled;
+    $('next-copy').textContent = w==='over' ? '평균보다 많이 쓰는 편이에요. 어디서 줄일 수 있는지 확인해 보세요.' : '지금도 잘 쓰고 있어요. 조금 더 줄일 수 있는 곳을 찾아볼까요?';
+    renderTrendFoot(gap);
+  }
+  function billCmp(r){
+    if(!r.exact && r.seasonIdx>=0){
+      var sb=r.fb.values[r.seasonIdx], d=(r.bill-sb)/sb;
+      return '요금은 '+ym(r.months[r.seasonIdx]).y+'년 '+S.month+'월 평균보다 '+(d<0?'−':'+')+pct(d);
+    }
+    return '요금 '+(r.diffBill<0?'−':'+')+pct(r.diffBill);
+  }
+  function tile(cls,k,v,u,s){
+    return '<div class="tile '+cls+'"><span class="k">'+esc(k)+'</span><span class="v">'+v+'<small>'+u+'</small></span><span class="s">'+esc(s)+'</span></div>';
+  }
+
+  function renderBars(){
+    var r=R, u=V.unit;
+    var rows = u==='u'
+      ? [['우리 집',r.kwh,true],[r.city+' 평균',r.cu],[r.metroName+' 평균',r.mu]]
+      : [['우리 집',r.bill,true],[r.city+' 평균',r.cb],[r.metroName+' 평균',r.mb]];
+    var max=Math.max.apply(null,rows.map(function(x){return x[1];}))*1.05;
+    $('hbars').innerHTML = rows.map(function(x){
+      return '<div class="hbar'+(x[2]?' me':'')+'"><span class="name" title="'+esc(x[0])+'">'+esc(x[0])+'</span><div class="track"><div class="fill" style="width:'+(x[1]/max*100).toFixed(1)+'%"></div></div><span class="val">'+(u==='u'?fmt(x[1])+' kWh':won(x[1]))+'</span></div>';
+    }).join('');
+    $('bars-sub').textContent = ymLabel(r.cmp)+' 가구 평균 기준';
+    $('bars-note').textContent = u==='u'
+      ? '시도 평균은 시군구별 평균을 가구 수로 가중해 계산했어요.'
+      : (S.mode==='kwh' ? '우리 집 요금은 누진 요금표로 추정한 값이고, 지역 평균은 실제 청구액 평균이라 할인 등으로 조금 낮게 나올 수 있어요.' : '지역 평균은 한전 실제 청구액 평균이에요.');
+    document.querySelectorAll('[data-unit]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-unit')===u); });
+  }
+  document.querySelectorAll('[data-unit]').forEach(function(b){ b.addEventListener('click',function(){ V.unit=b.getAttribute('data-unit'); renderBars(); }); });
+
+  function renderRank(){
+    var r=R, cs=DATA.metros[r.code].cities, L=r.L;
+    var rows=Object.keys(cs).map(function(n){ return { n:n, v:cs[n].u[L] }; }).sort(function(a,b){ return a.v-b.v; });
+    var max=Math.max(r.kwh, rows[rows.length-1].v)*1.04, pos=0, below=0;
+    rows.forEach(function(x,i){ if(x.n===r.city) pos=i+1; if(x.v>r.kwh) below++; });
+    $('rank-title').textContent = r.metroName+' '+rows.length+'개 시군구 순위';
+    $('rank-sub').textContent = '가구 평균 사용량이 적은 순 · '+ymLabel(r.cmp);
+    var mk=(r.kwh/max*100).toFixed(1);
+    $('rank').innerHTML = rows.map(function(x,i){
+      var sel=x.n===r.city;
+      return '<div class="rank-row'+(sel?' sel':'')+'"><span class="r">'+(i+1)+'</span><span class="nm" title="'+esc(x.n)+'">'+esc(x.n)+'</span><div class="tr"><div class="f" style="width:'+(x.v/max*100).toFixed(1)+'%"></div><i class="mk" style="left:'+mk+'%"></i></div><span class="vv">'+fmt(x.v)+'</span></div>';
+    }).join('');
+    $('rank-summary').innerHTML = rows.length===1
+      ? esc(r.metroName)+'는 시군구가 하나라 시도 평균과 같아요.'
+      : esc(r.city)+'는 '+rows.length+'곳 중 적게 쓰는 순 <strong>'+pos+'번째</strong>예요. 우리 집 사용량은 <strong>'+below+'곳</strong>의 가구 평균보다 적어요.';
+    var sel=$('rank').querySelector('.sel');
+    if(sel){ var box=$('rank'); box.scrollTop = Math.max(0, sel.offsetTop - box.offsetTop - box.clientHeight/2); }
+  }
+
+  /* ---------------- trend chart ---------------- */
+  document.querySelectorAll('[data-trend]').forEach(function(b){
+    b.addEventListener('click',function(){ V.trend=b.getAttribute('data-trend');
+      document.querySelectorAll('[data-trend]').forEach(function(x){ x.setAttribute('aria-pressed', x===b); });
+      drawTrend(); renderTrendFoot(R.fu.filled||R.fb.filled);
+    });
+  });
+
+  function renderTrendFoot(gap){
+    var r=R, h='';
+    if(V.trend==='usage'){
+      h += '<p class="note">점선은 우리 집 '+S.month+'월 사용량이에요. 테두리 원은 같은 달('+S.month+'월)의 '+esc(r.city)+' 평균이에요.</p>';
+    } else {
+      h += '<p class="note">우리 집 월별 요금은 입력한 '+S.month+'월 사용량이 '+esc(r.city)+' 평균과 같은 계절 흐름을 따른다고 보고 누진 요금표로 추정했어요.</p>';
+    }
+    if(gap) h += '<p class="note faint">일부 달은 한전 API 응답이 없어 그래프에서 비워 두었고, 연간 합계에는 시도 추이로 추정한 값을 넣었어요.</p>';
+    $('trend-foot').innerHTML=h;
+  }
+
+  function drawTrend(){
+    var wrap=$('trend-chart'); if(!R || !wrap.clientWidth) return;
+    var r=R, mo=r.months, n=mo.length, c=cityObj(r.code,r.city), W=wrap.clientWidth, H=W<520?240:280;
+    var pl=W<520?40:52, pr=14, pt=18, pb=40, usage=V.trend==='usage';
+    var annual=$('annual'); annual.hidden = usage;
+    var legend = usage
+      ? '<span><i class="sw city"></i>'+esc(r.city)+' 평균</span><span><i class="sw metro"></i>'+esc(r.metroName)+' 평균</span><span><i class="sw me"></i>우리 집 '+S.month+'월</span>'
+      : '<span><i class="sw barsw"></i>'+esc(r.city)+' 평균 요금</span><span><i class="sw me-solid"></i>우리 집 예상 요금</span>';
+    $('trend-legend').innerHTML=legend;
+
+    var series, max;
+    var mU=metroSeries(r.code,'u');
+    if(usage){
+      max=Math.max(r.kwh, Math.max.apply(null,c.u.filter(nn)), Math.max.apply(null,mU.filter(nn)));
+    } else {
+      max=Math.max(Math.max.apply(null,c.b.filter(nn)), Math.max.apply(null,r.myMonthly.map(function(o){return o.b;})));
+      var d=(r.myAnnual-r.cityAnnual)/r.cityAnnual;
+      annual.innerHTML =
+        '<div class="me"><div class="k">우리 집 연간 예상 요금</div><div class="v">'+won(r.myAnnual)+'</div></div>'+
+        '<div><div class="k">'+esc(r.city)+' 가구 평균 연간 요금</div><div class="v">'+won(r.cityAnnual)+'</div></div>'+
+        '<div><div class="k">차이 (12개월 합계)</div><div class="v">'+(d<0?'−':'+')+won(Math.abs(r.myAnnual-r.cityAnnual))+'</div></div>';
+    }
+    var ax=axis(max*1.05,4);
+    var step=(W-pl-pr)/n;
+    var x=function(i){ return pl+step*(i+0.5); };
+    var y=function(v){ return pt+(H-pt-pb)*(1-v/ax.top); };
+    var g='';
+    ax.ticks.forEach(function(t){ g+='<line class="grid" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(t)+'" y2="'+y(t)+'"/><text x="'+(pl-6)+'" y="'+(y(t)+4)+'" text-anchor="end">'+(usage?fmt(t):compact(t))+'</text>'; });
+    g+='<line class="axis" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'"/>';
+    var every = W<420?3:(W<560?2:1);
+    mo.forEach(function(s,i){
+      var o=ym(s);
+      if(i%every===0 || i===n-1) g+='<text x="'+x(i)+'" y="'+(H-pb+16)+'" text-anchor="middle">'+o.m+'월</text>';
+      if(i===0 || o.m===1) g+='<text x="'+x(i)+'" y="'+(H-pb+31)+'" text-anchor="middle">'+o.y+'</text>';
+    });
+
+    if(usage){
+      g+=path(mU,'s-metro');
+      g+=path(c.u,'s-city');
+      c.u.forEach(function(v,i){ if(v!=null) g+='<circle class="d-city" cx="'+x(i)+'" cy="'+y(v)+'" r="'+(i===n-1?3.5:2.5)+'"/>'; });
+      if(r.seasonIdx>=0 && c.u[r.seasonIdx]!=null) g+='<circle class="ring" cx="'+x(r.seasonIdx)+'" cy="'+y(c.u[r.seasonIdx])+'" r="8"/>';
+      var yy=y(r.kwh);
+      g+='<line class="ref-me" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy+'" y2="'+yy+'"/>';
+      g+='<text class="lbl-me" x="'+(W-pr)+'" y="'+(yy-7)+'" text-anchor="end">우리 집 '+fmt(r.kwh)+'kWh</text>';
+    } else {
+      var bw=Math.min(28, step*0.55);
+      c.b.forEach(function(v,i){ if(v!=null) g+='<rect class="b-month" x="'+(x(i)-bw/2)+'" y="'+y(v)+'" width="'+bw+'" height="'+(y(0)-y(v))+'"/>'; });
+      var mb=r.myMonthly.map(function(o){return o.b;});
+      g+=path(mb,'s-me');
+      mb.forEach(function(v,i){ g+='<circle class="d-me" cx="'+x(i)+'" cy="'+y(v)+'" r="3"/>'; });
+    }
+    g+='<line class="hover-line" id="hl" x1="0" x2="0" y1="'+pt+'" y2="'+y(0)+'" visibility="hidden"/>';
+    mo.forEach(function(s,i){ g+='<rect class="hit" data-i="'+i+'" x="'+(x(i)-step/2)+'" y="'+pt+'" width="'+step+'" height="'+(y(0)-pt)+'"/>'; });
+    wrap.innerHTML='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(r.city)+' 12개월 추이 그래프">'+g+'</svg><div class="tip" id="ttip" hidden></div>';
+
+    function path(arr,cls){
+      var d='', pen=false;
+      arr.forEach(function(v,i){ if(v==null){ pen=false; return; } d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)+' '; pen=true; });
+      return d ? '<path class="'+cls+'" d="'+d+'"/>' : '';
+    }
+    var tipEl=$('ttip'), hl=$('hl');
+    wrap.querySelectorAll('.hit').forEach(function(h){
+      h.addEventListener('pointerenter',function(){
+        var i=+h.getAttribute('data-i'), o=ym(mo[i]), rows='';
+        if(usage){
+          rows+=trow(r.city, c.u[i]==null?'자료 없음':fmt(c.u[i])+' kWh','');
+          rows+=trow(r.metroName, mU[i]==null?'자료 없음':fmt(mU[i])+' kWh','');
+        } else {
+          rows+=trow(r.city+' 평균', c.b[i]==null?'자료 없음':won(c.b[i]),'');
+          rows+=trow('우리 집 예상', won(r.myMonthly[i].b),'me');
+        }
+        tipEl.innerHTML='<b>'+o.y+'년 '+o.m+'월</b>'+rows;
+        tipEl.hidden=false;
+        var tx=x(i)+12, tw=tipEl.offsetWidth; if(tx+tw>W) tx=x(i)-tw-12;
+        tipEl.style.left=Math.max(0,tx)+'px'; tipEl.style.top=(pt+4)+'px';
+        hl.setAttribute('x1',x(i)); hl.setAttribute('x2',x(i)); hl.setAttribute('visibility','visible');
+      });
+    });
+    wrap.querySelector('svg').addEventListener('pointerleave',function(){ tipEl.hidden=true; hl.setAttribute('visibility','hidden'); });
+  }
+  function nn(v){ return v!=null; }
+  function trow(k,v,cls){ return '<div class="row '+cls+'"><span>'+esc(k)+'</span><span class="num">'+v+'</span></div>'; }
+
+  /* ---------------- tips ---------------- */
+  var TIPS = [
+    { id:'standby', tag:'상시', title:'안 쓰는 플러그는 멀티탭 스위치로 끄기',
+      desc:'셋톱박스, 공유기, 충전기, 전자레인지 시계처럼 꺼져 있어도 전기를 쓰는 대기전력은 가정 사용량의 6% 안팎이에요. 잘 때와 외출할 때 스위치를 내려 보세요.',
+      kwh:function(c){ return clamp(c.kwh*0.06,4,30); } },
+    { id:'ac', tag:'여름철', season:[6,7,8,9], title:'에어컨은 26℃에 두고 선풍기와 함께',
+      desc:'설정 온도를 1℃ 올리면 냉방 전력이 7%가량 줄어요. 선풍기로 찬 공기를 돌리면 26℃도 덥지 않아요. 필터를 2주마다 청소하면 효율이 더 좋아져요.',
+      kwh:function(c){ return clamp(c.kwh*0.12,10,70); } },
+    { id:'heat', tag:'겨울철', season:[11,12,1,2,3], title:'전기장판·온풍기는 타이머로 짧게',
+      desc:'전기장판은 잠들기 전에 예열하고 2~3시간 뒤 꺼지도록 맞추세요. 온풍기는 문을 닫은 방에서만 쓰고, 문풍지와 두꺼운 커튼으로 열이 새는 곳을 막아 주세요.',
+      kwh:function(c){ return clamp(c.kwh*0.10,8,60); } },
+    { id:'shoulder', tag:'환절기', season:[4,5,10], title:'환절기에는 제습기·전기히터 대신 환기',
+      desc:'일교차가 큰 봄가을에는 아침저녁 10분 맞통풍 환기만으로 습도와 온도를 맞출 수 있어요. 제습기는 장마철에만 꺼내 쓰세요.',
+      kwh:function(c){ return clamp(c.kwh*0.04,4,15); } },
+    { id:'rice', tag:'상시', title:'전기밥솥 보온 대신 한 끼씩 냉동',
+      desc:'밥솥 보온을 하루 12시간 켜 두면 한 달에 약 12kWh를 써요. 지은 밥은 한 끼씩 나눠 냉동하고 전자레인지로 데우는 편이 전기가 덜 들어요.',
+      kwh:function(c){ return c.members>=2?12:7; } },
+    { id:'fridge', tag:'상시', title:'냉장고는 냉장 3℃·냉동 −18℃, 60%만 채우기',
+      desc:'필요 이상으로 차갑게 설정하면 전력이 크게 늘어요. 벽과 10cm 이상 띄우고, 뜨거운 음식은 식혀서 넣고, 문을 여는 횟수를 줄여 보세요.',
+      kwh:function(c){ return 5+c.members*1.5; } },
+    { id:'laundry', tag:'상시', title:'빨래는 모아서 찬물로',
+      desc:'세탁기 전력의 대부분은 물을 데우는 데 쓰여요. 표준 코스 찬물 세탁으로 바꾸고, 빨랫감을 모아 돌리는 횟수를 줄여 보세요.',
+      kwh:function(c){ return c.members*2.5; } },
+    { id:'dryer', tag:'상시', when:function(c){ return c.members>=3; }, title:'건조기는 주 2회, 나머지는 자연 건조',
+      desc:'히트펌프 건조기도 한 번 돌릴 때 1~1.5kWh를 써요. 수건과 침구 위주로 쓰고, 날씨 좋은 날은 베란다에 널어 주세요.',
+      kwh:function(){ return 10; } },
+    { id:'led', tag:'한 번만', title:'남은 형광등과 백열등을 LED로',
+      desc:'LED는 같은 밝기에 형광등의 절반, 백열등의 5분의 1 정도 전기만 써요. 오래 켜 두는 거실과 주방부터 바꾸면 효과가 커요.',
+      kwh:function(c){ return ({apt:7,house:10,studio:3})[c.housing]; } },
+    { id:'tv', tag:'상시', title:'TV·모니터 밝기 낮추고 자동 꺼짐 설정',
+      desc:'화면 밝기를 한 단계만 낮춰도 소비전력이 눈에 띄게 줄어요. 보지 않을 때 꺼지도록 자동 꺼짐 시간을 설정하세요.',
+      kwh:function(c){ return 4+c.members; } }
+  ];
+  var TIER_NAME=['1단계','2단계','3단계'];
+
+  function activeTips(){
+    var ctx={ kwh:R.kwh, members:S.members, housing:S.housing, month:S.month };
+    return TIPS.filter(function(t){ return (!t.season || t.season.indexOf(S.month)>=0) && (!t.when || t.when(ctx)); })
+      .map(function(t){ var k=Math.round(t.kwh(ctx)); return { t:t, k:k, w:billFor(R.kwh,S.month)-billFor(R.kwh-k,S.month) }; })
+      .sort(function(a,b){ return b.k-a.k; });
+  }
+
+  function renderTips(){
+    var list=activeTips();
+    var total=Math.min(R.kwh*0.45, list.filter(function(x){ return !V.done[x.t.id]; }).reduce(function(a,x){ return a+x.k; },0));
+    var after=R.kwh-total, saveWon=billFor(R.kwh,S.month)-billFor(after,S.month);
+    var t=tiers(S.month), tier=tierOf(R.kwh,S.month), tierAfter=tierOf(after,S.month);
+    var hous={apt:'아파트',house:'단독·다가구',studio:'원룸·오피스텔'}[S.housing];
+
+    $('tip-kicker').textContent = '우리 집 '+fmt(R.kwh)+'kWh · '+S.month+'월 · '+(S.members>=5?'5명 이상':S.members+'명')+' · '+hous;
+    $('tip-title').innerHTML = '한 달에 최대 <span class="hl num">'+won(saveWon)+'</span>을 아낄 수 있어요';
+
+    // meter
+    var mx=Math.max(t[1]*1.3, R.kwh*1.12), p=function(v){ return (v/mx*100).toFixed(2)+'%'; };
+    var segs=[[0,t[0]],[t[0],t[1]],[t[1],mx]];
+    $('meter').innerHTML =
+      '<div class="meter-track">'+segs.map(function(s,i){ return '<div class="meter-seg" style="width:'+p(s[1]-s[0])+'"><span>'+TIER_NAME[i]+'</span></div>'; }).join('')+'</div>'+
+      '<i class="meter-pin" style="left:'+p(R.kwh)+'"><b>'+fmt(R.kwh)+'</b></i>'+
+      (total>0.5?'<i class="meter-pin ghost" style="left:'+p(after)+'"><b>'+fmt(after)+'</b></i>':'')+
+      '<div class="meter-scale"><span style="left:0;transform:none">0</span><span style="left:'+p(t[0])+'">'+t[0]+'</span><span style="left:'+p(t[1])+'">'+t[1]+'</span><span style="left:100%;transform:translateX(-100%)">kWh</span></div>';
+    $('meter-sub').textContent = (S.month===7||S.month===8) ? '7~8월은 하계 기준(300·450kWh)이 적용돼요.' : '7~8월을 뺀 달은 200·400kWh가 기준이에요.';
+    var lowerTxt, upperTxt;
+    if(tier>0){ var need=R.kwh-t[tier-1]; lowerTxt='<span class="num">'+fmt(need)+'kWh</span> 줄이면 '+TIER_NAME[tier-1]+'로 내려가 월 <span class="num">'+won(billFor(R.kwh,S.month)-billFor(t[tier-1],S.month))+'</span> 덜 내요'; }
+    else lowerTxt='가장 낮은 1단계예요. kWh당 120원이 적용돼요';
+    if(tier<2){ upperTxt='<span class="num">'+fmt(t[tier]-R.kwh)+'kWh</span> 더 쓰면 '+TIER_NAME[tier+1]+'로 올라가요'; }
+    else upperTxt='가장 높은 3단계예요. 초과분은 kWh당 307.3원이에요';
+    $('meter-text').innerHTML =
+      '<div><div class="k">현재 구간</div><div class="v">'+TIER_NAME[tier]+' · 이번 달 약 <span class="num">'+won(billFor(R.kwh,S.month))+'</span></div></div>'+
+      '<div><div class="k">아래 구간까지</div><div class="v">'+lowerTxt+'</div></div>'+
+      '<div><div class="k">위 구간까지</div><div class="v">'+upperTxt+'</div></div>';
+
+    var b=$('tip-banner'), w=diffWord(R.diff);
+    b.className='banner'+(w==='over'?' over':'');
+    b.innerHTML = w==='over'
+      ? R.city+' 가구 평균보다 '+pct(R.diff)+' 더 쓰고 있어요. 절감량이 큰 위쪽 항목부터 확인해 보세요.'
+      : R.city+' 가구 평균보다 적게 쓰는 편이에요. 이미 하고 있는 항목은 체크하면 합계에서 빠져요.';
+
+    $('tips').innerHTML = list.map(function(x){
+      var done=!!V.done[x.t.id];
+      return '<article class="tipcard'+(done?' done':'')+'"><div class="top"><span class="tag'+(x.t.season?' season':'')+'">'+x.t.tag+'</span>'+
+        '<label class="check"><input type="checkbox" data-done="'+x.t.id+'"'+(done?' checked':'')+' id="done-'+x.t.id+'">이미 하고 있어요</label></div>'+
+        '<h3>'+esc(x.t.title)+'</h3><p>'+esc(x.t.desc)+'</p>'+
+        '<div class="save"><div><div class="k">월 예상 절감</div><div class="v">'+x.k+' kWh</div></div><div><div class="k">요금으로</div><div class="v won">'+won(x.w)+'</div></div></div></article>';
+    }).join('');
+    $('tips').querySelectorAll('[data-done]').forEach(function(cb){
+      cb.addEventListener('change',function(){ V.done[cb.getAttribute('data-done')]=cb.checked; renderTips(); var el=$('done-'+cb.getAttribute('data-done')); if(el) el.focus(); });
+    });
+
+    var newDiff=(after-R.cu)/R.cu, nw=diffWord(newDiff);
+    var tierMsg = tierAfter<tier ? ' 누진 구간도 '+TIER_NAME[tier]+'에서 '+TIER_NAME[tierAfter]+'로 내려가요.' : '';
+    $('summary').innerHTML = total<0.5
+      ? '<div><h3>체크하지 않은 팁이 없어요</h3><p>이미 모두 실천하고 있다면 지금 사용량이 우리 집의 기본선이에요.</p></div>'
+      : '<div><h3>남은 팁을 실천하면 월 <span class="num">'+fmt(total)+'kWh</span>, <span class="num">'+won(saveWon)+'</span> 절약</h3>'+
+        '<p>예상 사용량은 '+fmt(after)+'kWh로, '+esc(R.city)+' 가구 평균보다 '+(nw==='even'?'비슷한 수준':pct(newDiff)+' '+(newDiff<0?'적어요':'많아요'))+'.'+tierMsg+' 1년이면 약 '+won(saveWon*12)+'이에요.</p></div>'+
+        '<button type="button" class="btn btn-ghost" data-go="compare">비교 결과 다시 보기</button>';
+  }
+
+  /* ---------------- live data via proxy ---------------- */
+  var canProxy = /^https?:$/.test(location.protocol);
+  var loading = {};
+  function fetchJson(url,ms){
+    var ctl=new AbortController(), t=setTimeout(function(){ ctl.abort(); }, ms||25000);
+    return fetch(url,{ signal:ctl.signal, headers:{ accept:'application/json' } }).then(function(res){
+      clearTimeout(t);
+      return res.json().catch(function(){ return {}; }).then(function(j){ if(!res.ok) throw new Error(j.error || ('HTTP '+res.status)); return j; });
+    });
+  }
+  function loadRegion(code){
+    if(!canProxy || liveMetros[code] || loading[code]) return;
+    loading[code]=true; setStatus(DATA.metros[code].name+' 최신 데이터를 불러오는 중…');
+    fetchJson(API_ROOT+'/region?metroCd='+code).then(function(r){
+      if(!r || !r.cities || !Object.keys(r.cities).length) throw new Error('빈 응답');
+      DATA.metros[code]={ name:r.metro, months:r.months, cities:r.cities, missing:r.missingMonths||[] };
+      liveMetros[code]=r.fetchedAt; setChip();
+      if(r.stale){
+        var d=new Date(r.fetchedAt);
+        setStatus('한전 서버가 지금 응답하지 않아, '+(d.getMonth()+1)+'월 '+d.getDate()+'일에 받아 둔 '+ymLabel(r.latest)+'까지의 데이터로 보여드려요.');
+      } else {
+        setStatus(ymLabel(r.latest)+'까지 한전 데이터를 반영했어요.'+(r.missingMonths&&r.missingMonths.length?' 응답이 없던 달: '+r.missingMonths.join(', '):''));
+      }
+      if(code===S.metro){
+        fillCities(); drawHero();
+        if(R && R.code===code){ compute(); renderCompare(); renderTips(); drawTrend(); }
+      }
+    }).catch(function(err){
+      var why = err && err.name==='AbortError' ? '서버 응답이 너무 늦어요'
+        : err && err.name==='TypeError'
+        ? '서버에 연결하지 못했어요. 프록시 서버의 허용 주소(ALLOWED_ORIGINS)에 '+location.origin+' 이 있는지 확인해 주세요'
+        : (err && err.message ? err.message : '연결 실패');
+      setStatus('서버에서 최신 데이터를 받지 못해 페이지에 저장된 '+ymLabel(DATA.months[DATA.months.length-1])+' 기준 데이터로 보여드려요. ('+why+')');
+    }).then(function(){ loading[code]=false; });
+  }
+  function setStatus(t){ $('api-status').textContent=t; }
+  function setChip(){
+    var live=!!liveMetros[S.metro];
+    $('data-chip').className='chip'+(live?' live':'');
+    $('data-chip-t').textContent = live ? '한전 API 실시간' : '저장된 한전 데이터 · '+ymLabel(DATA.months[DATA.months.length-1]);
+  }
+
+  /* ---------------- downloads ---------------- */
+  var HOUSING_KO={apt:'아파트',house:'단독·다가구 주택',studio:'원룸·오피스텔'};
+  function csvCell(v){ var s=v==null?'':String(v); return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
+  function toCsv(rows){ return '﻿'+rows.map(function(r){ return r.map(csvCell).join(','); }).join('\r\n')+'\r\n'; }
+  function stamp(){ var d=new Date(); return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes()); }
+  function pad(n){ return (n<10?'0':'')+n; }
+  function saveFile(name,text,type){
+    var blob=new Blob([text],{ type:type }), url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+  }
+  function rankInfo(){
+    var cs=DATA.metros[R.code].cities, rows=Object.keys(cs).map(function(n){ return { n:n, v:cs[n].u[R.L] }; }).filter(function(x){ return x.v!=null; }).sort(function(a,b){ return a.v-b.v; });
+    var pos=0; rows.forEach(function(x,i){ if(x.n===R.city) pos=i+1; }); return { pos:pos, total:rows.length };
+  }
+  function resultData(){
+    var c=cityObj(R.code,R.city), mU=metroSeries(R.code,'u'), mB=metroSeries(R.code,'b'), rk=rankInfo();
+    var tips=activeTips(), t=tiers(S.month), tier=tierOf(R.kwh,S.month);
+    var sv = R.seasonIdx>=0 ? R.fu.values[R.seasonIdx] : null;
+    return {
+      createdAt:new Date().toISOString(),
+      source:{ name:'한국전력공사 전력데이터 개방포털 · 가구평균 전력사용량', basisMonth:R.cmp, mode: liveMetros[R.code]?'live':'snapshot' },
+      input:{ metro:R.metroName, city:R.city, month:S.month, inputMode:S.mode, kwh:Math.round(R.kwh), bill:Math.round(R.bill), billEstimated:S.mode==='kwh', members:S.members, housing:HOUSING_KO[S.housing] },
+      comparison:{
+        cityAvg:{ kwh:R.cu, bill:R.cb, households:R.ch }, metroAvg:{ kwh:Math.round(R.mu*100)/100, bill:Math.round(R.mb) },
+        diffVsCityPct:Math.round(R.diff*1000)/10, billDiffVsCityPct:Math.round(R.diffBill*1000)/10,
+        sameMonthCityAvg: sv!=null ? { month:R.months[R.seasonIdx], kwh:Math.round(sv*100)/100, estimated:R.seasonFilled } : null,
+        rankInMetro:{ position:rk.pos, of:rk.total, order:'사용량 적은 순' }
+      },
+      monthly:R.months.map(function(m,i){ return { month:m, cityAvgKwh:c.u[i], metroAvgKwh:mU[i]==null?null:Math.round(mU[i]*100)/100, cityAvgBill:c.b[i], metroAvgBill:mB[i]==null?null:Math.round(mB[i]), myEstKwh:Math.round(R.myMonthly[i].k), myEstBill:R.myMonthly[i].b }; }),
+      annual:{ myEstBill:R.myAnnual, cityAvgBill:Math.round(R.cityAnnual), myEstKwh:Math.round(R.myAnnualK), cityAvgKwh:Math.round(R.cityAnnualK) },
+      tier:{ current:tier+1, boundaries:t, summer:S.month===7||S.month===8 },
+      tips:tips.map(function(x){ return { title:x.t.title, tag:x.t.tag, saveKwh:x.k, saveWon:x.w, alreadyDoing:!!V.done[x.t.id] }; })
+    };
+  }
+  function mineCsv(d){
+    var i=d.input, c=d.comparison, rows=[
+      ['동네와트 비교 결과'], ['생성 일시', new Date(d.createdAt).toLocaleString('ko-KR')],
+      ['데이터', d.source.name], ['비교 기준월', ymLabel(d.source.basisMonth)+(d.source.mode==='live'?' (실시간)':' (저장 데이터)')], [],
+      ['[입력값]'], ['시도',i.metro], ['시군구',i.city], ['사용 월',i.month+'월'], ['사용량(kWh)',i.kwh], ['요금(원)',i.bill+(i.billEstimated?' (요금표 추정)':'')], ['가구원 수',i.members>=5?'5명 이상':i.members+'명'], ['주거 형태',i.housing], [],
+      ['[비교]'], ['항목','사용량(kWh)','요금(원)'], ['우리 집',i.kwh,i.bill], [i.city+' 가구 평균',c.cityAvg.kwh,c.cityAvg.bill], [i.metro+' 가구 평균',c.metroAvg.kwh,c.metroAvg.bill],
+      [i.city+' 평균 대비(%)',c.diffVsCityPct,c.billDiffVsCityPct]
+    ];
+    if(c.sameMonthCityAvg) rows.push(['같은 달('+ymLabel(c.sameMonthCityAvg.month)+') '+i.city+' 평균(kWh)', c.sameMonthCityAvg.kwh+(c.sameMonthCityAvg.estimated?' (추정)':'')]);
+    rows.push([i.metro+' 내 '+i.city+' 순위', c.rankInMetro.position+' / '+c.rankInMetro.of+' (사용량 적은 순)'], []);
+    rows.push(['[12개월 추이]'], ['연월', i.city+' 평균 사용량(kWh)', i.metro+' 평균 사용량(kWh)', i.city+' 평균 요금(원)', i.metro+' 평균 요금(원)', '우리 집 예상 사용량(kWh)', '우리 집 예상 요금(원)']);
+    d.monthly.forEach(function(m){ rows.push([m.month,m.cityAvgKwh,m.metroAvgKwh,m.cityAvgBill,m.metroAvgBill,m.myEstKwh,m.myEstBill]); });
+    rows.push(['12개월 합계','','',d.annual.cityAvgBill,'',d.annual.myEstKwh,d.annual.myEstBill], []);
+    rows.push(['[누진 구간]'], ['현재 구간', d.tier.current+'단계'], ['구간 경계(kWh)', d.tier.boundaries.join(' / ')+(d.tier.summer?' (하계)':'')], []);
+    rows.push(['[절약 팁]'], ['팁','분류','월 예상 절감(kWh)','월 예상 절감(원)','이미 실천 중']);
+    d.tips.forEach(function(t){ rows.push([t.title,t.tag,t.saveKwh,t.saveWon,t.alreadyDoing?'예':'아니오']); });
+    rows.push([], ['※ 우리 집 월별 값과 절감액은 추정치예요. 지역 평균은 한전 공개 데이터예요.']);
+    return toCsv(rows);
+  }
+  function regionCsvLocal(code){
+    var m=DATA.metros[code], mo=monthsOf(code), rows=[['연월','시도','시군구','가구수(최근월)','가구 평균 사용량(kWh)','가구 평균 요금(원)']];
+    sortKo(Object.keys(m.cities)).forEach(function(n){ var c=m.cities[n]; mo.forEach(function(x,i){ rows.push([x,m.name,n,c.h,c.u[i],c.b[i]]); }); });
+    return toCsv(rows);
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-dl]'); if(!b || !R) return;
+    var kind=b.getAttribute('data-dl'), st=b.closest('.dl').querySelector('.dl-status'), base='dongne-watt_result_'+R.code+'_'+stamp();
+    try{
+      if(kind==='mine-csv') saveFile(base+'.csv', mineCsv(resultData()), 'text/csv;charset=utf-8');
+      else if(kind==='mine-json') saveFile(base+'.json', JSON.stringify(resultData(),null,2), 'application/json');
+      else if(kind==='region-csv'){
+        if(liveMetros[R.code]){ var a=document.createElement('a'); a.href=API_ROOT+'/region.csv?metroCd='+R.code; a.download=''; document.body.appendChild(a); a.click(); a.remove(); }
+        else saveFile('dongne-watt_region-'+R.code+'_'+monthsOf(R.code)[0]+'_'+R.latest+'.csv', regionCsvLocal(R.code), 'text/csv;charset=utf-8');
+      }
+      st.className='dl-status good'; st.textContent='파일을 저장했어요. 다운로드 폴더를 확인해 주세요.';
+    }catch(err){ st.className='dl-status bad'; st.textContent='파일을 만들지 못했어요: '+err.message; }
+  });
+  function syncDlLabels(){ document.querySelectorAll('.dl-region-label').forEach(function(el){ el.textContent=(R?R.metroName:'지역')+' 데이터 CSV'; }); }
+
+  /* ---------------- boot ---------------- */
+  fillMetros(); fillCities(); fillMonths(); setMode('kwh');
+  elValue.value=S.value; elMembers.value=String(S.members); elHousing.value=S.housing;
+  var total=0; for(var k in DATA.metros) total+=Object.keys(DATA.metros[k].cities).length;
+  $('foot-range').textContent = ymLabel(DATA.months[0])+' ~ '+ymLabel(DATA.months[DATA.months.length-1])+', '+Object.keys(DATA.metros).length+'개 시도 '+total+'개 시군구.';
+  setChip(); setStatus(canProxy ? '' : '프록시 서버 없이 페이지에 저장된 데이터로 보여드려요.');
+  compute(); renderCompare(); renderTips(); syncDlLabels();
+  loadRegion(S.metro);
+  var hash=(location.hash||'').replace('#','');
+  go(STEPS.indexOf(hash)>=0?hash:'input', true);
+  drawHero();
+
+  var raf=0;
+  function redraw(){ cancelAnimationFrame(raf); raf=requestAnimationFrame(function(){ if(!$('step-input').hidden) drawHero(); if(!$('step-compare').hidden) drawTrend(); }); }
+  if(window.ResizeObserver){ var ro=new ResizeObserver(redraw); ro.observe($('hero-chart')); ro.observe($('trend-chart')); }
+  else window.addEventListener('resize',redraw);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,24 @@
+# 동네와트 프록시 서버 설정 (Cloudflare Workers)
+name = "dongne-watt"
+main = "src/index.js"
+compatibility_date = "2025-10-01"
+
+# public/ 폴더의 웹페이지를 같은 주소에서 함께 서비스한다.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[vars]
+# 이 API를 부를 수 있는 다른 주소(화면을 GitHub Pages 등에 올렸을 때). 쉼표로 여러 개.
+# 주소 뒤의 경로(/dongne-watt/)는 빼고 https://부터 도메인까지만 적는다.
+# 예: "https://아이디.github.io,https://www.example.com"
+ALLOWED_ORIGINS = "https://yousirareanidiot.github.io"
+
+# 한전 API 인증키는 여기에 적지 않는다. 아래 명령으로 비밀 변수로 등록한다.
+#   npx wrangler secret put KEPCO_API_KEY
+
+# 캐시용 KV 저장소 (*.workers.dev 주소에서는 Cloudflare Cache API가 동작하지 않아 KV를 쓴다)
+#   만드는 방법: npx wrangler kv namespace create CACHE_KV  → 출력된 id를 아래에 적는다.
+[[kv_namespaces]]
+binding = "CACHE_KV"
+id = "9b62473e90024b26bb5875c5114e0164"

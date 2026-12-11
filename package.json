@@ -1,0 +1,17 @@
+{
+  "name": "dongne-watt",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-page.mjs",
+    "build:pages": "node scripts/build-page.mjs --pages",
+    "mock": "npm run build && node scripts/local-mock.mjs",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

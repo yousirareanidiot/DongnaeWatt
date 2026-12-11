@@ -1,0 +1,1238 @@
+<title>동네와트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Layout: sticky step bar → one step visible at a time (입력 · 비교 · 팁), single dark greyscale world with one neon accent for "우리 집" */
+  :root{
+    --bg:#0b0b0d;
+    --panel:#141416;
+    --panel-2:#1a1a1e;
+    --line:#2a2a2f;
+    --line-soft:#1e1e22;
+    --ink:#f1f1ee;
+    --ink-dim:#a3a3aa;
+    --ink-faint:#76767e;
+    --neon:#c8ff3d;
+    --neon-ink:#0b0b0d;
+    --neon-glow:rgba(200,255,61,0.32);
+    --neon-soft:rgba(200,255,61,0.12);
+    --warn:#ffb03d;
+    --warn-soft:rgba(255,176,61,0.14);
+    --series-city:#d6d6da;
+    --series-metro:#6e6e77;
+    --bar:#3a3a41;
+    --bar-hi:#4a4a52;
+    --tier1:#232328;
+    --tier2:#2e2e34;
+    --tier3:#3b3b42;
+
+    --font-sans:'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',-apple-system,BlinkMacSystemFont,sans-serif;
+    --font-mono:'IBM Plex Mono','SFMono-Regular',Consolas,Menlo,monospace;
+
+    --fs-xs:0.75rem; --fs-sm:0.8125rem; --fs-base:0.9375rem; --fs-md:1.0625rem;
+    --fs-lg:1.375rem; --fs-xl:clamp(1.6rem,2.8vw,2.25rem); --fs-hero:clamp(2.3rem,4.6vw,3.75rem);
+
+    --container:1160px;
+    --gutter:clamp(16px,4vw,48px);
+    color-scheme:dark;
+  }
+
+  *{ box-sizing:border-box; }
+  html{ -webkit-text-size-adjust:100%; background:var(--bg); }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--font-sans); font-size:var(--fs-base); line-height:1.7;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  svg{ display:block; max-width:100%; }
+  a{ color:inherit; }
+  h1,h2,h3{ text-wrap:balance; margin:0; }
+  p{ margin:0; }
+  button,input,select{ font:inherit; color:inherit; }
+  :focus-visible{ outline:2px solid var(--neon); outline-offset:3px; }
+  .num{ font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+  .wrap{ width:100%; max-width:var(--container); margin:0 auto; padding-inline:var(--gutter); }
+  .muted{ color:var(--ink-dim); }
+  .faint{ color:var(--ink-faint); }
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    position:sticky; top:env(safe-area-inset-top,0px); z-index:30;
+    background:rgba(11,11,13,0.9); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line-soft);
+  }
+  .topbar-inner{ display:flex; align-items:center; gap:24px; padding-block:12px; }
+  .brand{ display:flex; align-items:center; gap:10px; font-weight:700; font-size:1.05rem; letter-spacing:-0.01em; white-space:nowrap; }
+  .steps{ display:flex; gap:4px; margin-left:auto; }
+  .step-btn{
+    display:flex; align-items:center; gap:8px;
+    background:transparent; border:1px solid transparent; border-radius:2px;
+    padding:7px 12px; color:var(--ink-dim); font-size:var(--fs-sm); cursor:pointer;
+  }
+  .step-btn .idx{ font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--ink-faint); }
+  .step-btn:hover{ color:var(--ink); }
+  .step-btn[aria-current="step"]{ color:var(--ink); border-color:var(--line); background:var(--panel); }
+  .step-btn[aria-current="step"] .idx{ color:var(--neon); }
+  .step-btn:disabled{ opacity:.45; cursor:not-allowed; }
+
+  /* ---------- Shared pieces ---------- */
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    font-weight:700; font-size:var(--fs-base); padding:13px 22px;
+    border-radius:2px; border:1px solid transparent; cursor:pointer; text-decoration:none;
+  }
+  .btn-primary{ background:var(--neon); color:var(--neon-ink); }
+  .btn-primary:hover{ background:#d6ff6a; }
+  .btn-ghost{ background:transparent; border-color:var(--line); color:var(--ink); }
+  .btn-ghost:hover{ border-color:var(--ink-faint); }
+  .panel{ background:var(--panel); border:1px solid var(--line); padding:clamp(18px,2.6vw,28px); min-width:0; }
+  .panel-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px 20px; flex-wrap:wrap; margin-bottom:18px; }
+  .panel-title{ font-size:var(--fs-md); font-weight:700; letter-spacing:-0.005em; }
+  .panel-sub{ font-size:var(--fs-sm); color:var(--ink-dim); margin-top:2px; }
+  .seg{ display:inline-flex; border:1px solid var(--line); }
+  .seg button{
+    background:transparent; border:0; padding:7px 14px; font-size:var(--fs-sm); color:var(--ink-dim); cursor:pointer;
+  }
+  .seg button + button{ border-left:1px solid var(--line); }
+  .seg button[aria-pressed="true"]{ background:var(--neon); color:var(--neon-ink); font-weight:700; }
+  .seg button:hover:not([aria-pressed="true"]){ color:var(--ink); }
+  .legend{ display:flex; flex-wrap:wrap; gap:6px 16px; font-size:var(--fs-xs); color:var(--ink-dim); }
+  .legend span{ display:inline-flex; align-items:center; gap:7px; }
+  .sw{ width:16px; height:0; border-top:2px solid; }
+  .sw.me{ border-color:var(--neon); border-top-style:dashed; }
+  .sw.me-solid{ border-color:var(--neon); }
+  .sw.city{ border-color:var(--series-city); }
+  .sw.metro{ border-color:var(--series-metro); border-top-style:dashed; }
+  .sw.barsw{ width:10px; height:10px; border:0; background:var(--bar-hi); }
+  .note{ font-size:var(--fs-sm); color:var(--ink-dim); }
+  .chip{
+    display:inline-flex; align-items:center; gap:7px; font-size:var(--fs-xs); color:var(--ink-dim);
+    border:1px solid var(--line); padding:4px 10px; border-radius:999px; white-space:nowrap;
+  }
+  .chip .dot{ width:6px; height:6px; border-radius:50%; background:var(--ink-faint); }
+  .chip.live .dot{ background:var(--neon); box-shadow:0 0 6px var(--neon-glow); }
+
+  /* ---------- Step 1: input ---------- */
+  .hero{ padding-block:clamp(36px,6vw,72px) clamp(28px,4vw,48px); }
+  .hero-grid{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:clamp(28px,5vw,64px); align-items:start; }
+  .hero h1{ font-size:var(--fs-hero); font-weight:900; line-height:1.14; letter-spacing:-0.02em; margin-bottom:16px; }
+  .hero-lede{ font-size:var(--fs-md); color:var(--ink-dim); max-width:40ch; margin-bottom:28px; }
+  .form{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .field{ display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .field.full{ grid-column:1 / -1; }
+  .field label, .field .label{ font-size:var(--fs-sm); color:var(--ink-dim); }
+  .control{
+    width:100%; background:var(--panel); border:1px solid var(--line); border-radius:2px;
+    padding:12px 14px; font-size:var(--fs-base); color:var(--ink); appearance:none;
+  }
+  select.control{
+    background-image:linear-gradient(45deg,transparent 50%,var(--ink-dim) 50%),linear-gradient(135deg,var(--ink-dim) 50%,transparent 50%);
+    background-position:calc(100% - 18px) 52%,calc(100% - 13px) 52%;
+    background-size:5px 5px,5px 5px; background-repeat:no-repeat; padding-right:34px;
+  }
+  .control:hover{ border-color:var(--ink-faint); }
+  .control:focus{ border-color:var(--neon); outline:none; }
+  .usage-row{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; }
+  .usage-input{ position:relative; }
+  .usage-input .control{ font-family:var(--font-mono); font-size:1.25rem; font-weight:600; padding-right:56px; }
+  .usage-input .unit{ position:absolute; right:14px; top:50%; transform:translateY(-50%); color:var(--ink-faint); font-family:var(--font-mono); font-size:var(--fs-sm); pointer-events:none; }
+  .usage-row .seg{ align-self:stretch; }
+  .usage-row .seg button{ padding:0 14px; }
+  .hint{ font-size:var(--fs-xs); color:var(--ink-faint); }
+  .err{ font-size:var(--fs-sm); color:var(--warn); }
+  .form-actions{ grid-column:1 / -1; display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-top:6px; }
+  .example-note{ font-size:var(--fs-xs); color:var(--ink-faint); }
+
+  .hero-visual .cap{ display:flex; justify-content:space-between; gap:12px; font-size:var(--fs-xs); color:var(--ink-faint); margin-bottom:8px; flex-wrap:wrap; }
+  .hero-visual .cap .num{ font-size:var(--fs-xs); }
+  .hero-readout{ display:flex; gap:12px 28px; flex-wrap:wrap; margin-top:14px; padding-top:14px; border-top:1px solid var(--line-soft); }
+  .readout{ display:flex; flex-direction:column; gap:2px; }
+  .readout .k{ font-size:var(--fs-xs); color:var(--ink-faint); }
+  .readout .v{ font-family:var(--font-mono); font-weight:600; font-size:1.25rem; }
+  .readout .v small{ font-size:0.6em; color:var(--ink-faint); margin-left:4px; font-weight:500; }
+  .readout.me .v{ color:var(--neon); }
+
+  .flow{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border:1px solid var(--line); margin-top:clamp(36px,5vw,56px); }
+  .flow > div{ padding:20px 22px; min-width:0; }
+  .flow > div + div{ border-left:1px solid var(--line); }
+  .flow .n{ font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--neon); margin-bottom:8px; }
+  .flow h3{ font-size:var(--fs-base); font-weight:700; margin-bottom:4px; }
+  .flow p{ font-size:var(--fs-sm); color:var(--ink-dim); }
+
+  @media (prefers-reduced-motion: no-preference){
+    .rise{ animation:rise .6s ease both; }
+    .rise.d2{ animation-delay:.08s; } .rise.d3{ animation-delay:.16s; }
+    @keyframes rise{ from{ opacity:.001; transform:translateY(10px); } to{ opacity:1; transform:none; } }
+  }
+
+  /* ---------- Step 2: compare ---------- */
+  .step-head{ padding-block:clamp(32px,5vw,56px) 24px; display:flex; flex-direction:column; gap:10px; }
+  .step-head .kicker{ font-size:var(--fs-sm); color:var(--ink-dim); }
+  .step-head h2{ font-size:var(--fs-xl); font-weight:900; letter-spacing:-0.015em; line-height:1.25; }
+  .step-head h2 .hl{ color:var(--neon); }
+  .step-head h2 .hl.over{ color:var(--warn); }
+  .basis{ display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+  .stack{ display:flex; flex-direction:column; gap:20px; padding-bottom:clamp(40px,6vw,72px); }
+  .tiles{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); }
+  .tile{ background:var(--panel); padding:20px 22px; min-width:0; display:flex; flex-direction:column; gap:4px; }
+  .tile .k{ font-size:var(--fs-sm); color:var(--ink-dim); }
+  .tile .v{ font-family:var(--font-mono); font-weight:600; font-size:clamp(1.5rem,2.6vw,2rem); letter-spacing:-0.01em; line-height:1.2; }
+  .tile .v small{ font-size:0.5em; color:var(--ink-faint); margin-left:5px; font-weight:500; }
+  .tile .s{ font-family:var(--font-mono); font-size:var(--fs-sm); color:var(--ink-faint); }
+  .tile.me .v{ color:var(--neon); }
+  .pill{ display:inline-flex; align-self:flex-start; font-family:var(--font-mono); font-weight:600; font-size:1.1rem; padding:4px 14px; border-radius:999px; background:var(--neon); color:var(--neon-ink); }
+  .pill.over{ background:var(--warn); }
+  .pill.even{ background:var(--panel-2); color:var(--ink); border:1px solid var(--line); }
+  .season{ display:flex; gap:14px; align-items:flex-start; background:var(--panel-2); border:1px solid var(--line); padding:16px 20px; }
+  .season .mark{ flex:none; width:8px; height:8px; margin-top:8px; background:var(--neon); }
+  .season p{ font-size:var(--fs-sm); color:var(--ink-dim); max-width:80ch; }
+  .season strong{ color:var(--ink); font-weight:700; }
+  .grid-2{ display:grid; grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr); gap:20px; align-items:start; }
+
+  .hbars{ display:flex; flex-direction:column; gap:14px; }
+  .hbar{ display:grid; grid-template-columns:7.5em minmax(0,1fr) 6.5em; gap:12px; align-items:center; }
+  .hbar .name{ font-size:var(--fs-sm); color:var(--ink-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hbar .track{ height:26px; background:var(--line-soft); position:relative; }
+  .hbar .fill{ position:absolute; inset:0 auto 0 0; background:var(--bar-hi); }
+  .hbar.me .fill{ background:var(--neon); }
+  .hbar.me .name{ color:var(--ink); font-weight:700; }
+  .hbar .val{ font-family:var(--font-mono); font-size:var(--fs-sm); text-align:right; white-space:nowrap; }
+  .hbar.me .val{ color:var(--neon); }
+
+  .rank{ max-height:30rem; overflow-y:auto; padding-right:6px; display:flex; flex-direction:column; gap:3px; }
+  .rank-row{ display:grid; grid-template-columns:2.2em 8.5em minmax(0,1fr) 3.8em; gap:10px; align-items:center; font-size:var(--fs-sm); }
+  .rank-row .r{ font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--ink-faint); text-align:right; }
+  .rank-row .nm{ color:var(--ink-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rank-row .tr{ position:relative; height:14px; }
+  .rank-row .f{ position:absolute; inset:2px auto 2px 0; background:var(--bar); }
+  .rank-row .mk{ position:absolute; top:-3px; bottom:-3px; width:0; border-left:1.5px dashed var(--neon); }
+  .rank-row .vv{ font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--ink-dim); text-align:right; }
+  .rank-row.sel .nm{ color:var(--ink); font-weight:700; }
+  .rank-row.sel .f{ background:var(--series-city); }
+  .rank-row.sel .vv{ color:var(--ink); }
+  .rank-summary{ font-size:var(--fs-sm); color:var(--ink-dim); margin-bottom:14px; }
+  .rank-summary strong{ color:var(--ink); }
+
+  .chart{ position:relative; width:100%; min-width:0; }
+  .chart svg text{ font-family:var(--font-mono); font-size:11px; fill:var(--ink-faint); }
+  .chart svg text.lbl{ font-family:var(--font-sans); font-size:12px; font-weight:700; fill:var(--ink); }
+  .chart svg text.lbl-me{ font-family:var(--font-sans); font-size:12px; font-weight:700; fill:var(--neon); }
+  .chart svg .grid{ stroke:var(--line-soft); stroke-width:1; }
+  .chart svg .axis{ stroke:var(--line); stroke-width:1; }
+  .chart svg .s-city{ stroke:var(--series-city); stroke-width:2; fill:none; }
+  .chart svg .s-metro{ stroke:var(--series-metro); stroke-width:1.5; fill:none; stroke-dasharray:4 4; }
+  .chart svg .s-me{ stroke:var(--neon); stroke-width:2.25; fill:none; }
+  .chart svg .ref-me{ stroke:var(--neon); stroke-width:1.5; stroke-dasharray:5 4; }
+  .chart svg .d-city{ fill:var(--series-city); }
+  .chart svg .d-me{ fill:var(--neon); }
+  .chart svg .ring{ fill:none; stroke:var(--neon); stroke-width:1.5; }
+  .chart svg .b{ fill:var(--bar); }
+  .chart svg .b-hi{ fill:var(--series-city); }
+  .chart svg .b-me{ fill:var(--neon); }
+  .chart svg .b-month{ fill:var(--bar-hi); }
+  .chart svg .hit{ fill:transparent; cursor:crosshair; }
+  .chart svg .hover-line{ stroke:var(--ink-faint); stroke-width:1; }
+  .tip{
+    position:absolute; pointer-events:none; z-index:5; min-width:9rem;
+    background:var(--panel-2); border:1px solid var(--line); padding:8px 10px; font-size:var(--fs-xs); line-height:1.6;
+  }
+  .tip b{ display:block; color:var(--ink); font-size:var(--fs-sm); margin-bottom:2px; }
+  .tip .row{ display:flex; justify-content:space-between; gap:14px; color:var(--ink-dim); }
+  .tip .row .num{ color:var(--ink); }
+  .tip .row.me .num{ color:var(--neon); }
+  .chart-foot{ margin-top:12px; display:flex; flex-direction:column; gap:6px; }
+  .annual{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:18px; }
+  .annual .k{ font-size:var(--fs-xs); color:var(--ink-faint); }
+  .annual .v{ font-family:var(--font-mono); font-weight:600; font-size:clamp(1.15rem,2vw,1.5rem); }
+  .annual .me .v{ color:var(--neon); }
+  .next-row{ display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:24px; }
+
+  /* ---------- Step 3: tips ---------- */
+  .meter{ position:relative; margin-top:40px; }
+  .meter-track{ display:flex; height:34px; }
+  .meter-seg{ position:relative; height:100%; border-right:1px solid var(--bg); }
+  .meter-seg span{ position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:var(--fs-xs); color:var(--ink-dim); white-space:nowrap; }
+  .meter-seg:nth-child(1){ background:var(--tier1); }
+  .meter-seg:nth-child(2){ background:var(--tier2); }
+  .meter-seg:nth-child(3){ background:var(--tier3); }
+  .meter-pin{ position:absolute; top:-30px; bottom:-6px; width:0; border-left:2px solid var(--neon); }
+  .meter-pin b{ position:absolute; top:0; transform:translateX(-50%); white-space:nowrap; font-family:var(--font-mono); font-size:var(--fs-sm); color:var(--neon); background:var(--panel); padding:0 4px; }
+  .meter-pin.ghost{ border-left:2px dashed var(--ink-dim); top:34px; bottom:-54px; }
+  .meter-pin.ghost b{ top:auto; bottom:0; color:var(--ink-dim); }
+  .meter-scale{ position:relative; height:20px; margin-top:8px; }
+  .meter-scale span{ position:absolute; transform:translateX(-50%); font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--ink-faint); }
+  .meter-text{ margin-top:48px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+  .meter-text .k{ font-size:var(--fs-xs); color:var(--ink-faint); }
+  .meter-text .v{ font-size:var(--fs-base); color:var(--ink); }
+  .meter-text .v .num{ color:var(--neon); }
+  .banner{ display:flex; gap:12px; align-items:flex-start; padding:14px 18px; border:1px solid var(--line); background:var(--panel-2); font-size:var(--fs-sm); color:var(--ink-dim); }
+  .banner.over{ border-color:rgba(255,176,61,0.4); background:var(--warn-soft); color:var(--ink); }
+  .tips{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+  .tipcard{ background:var(--panel); border:1px solid var(--line); padding:20px 22px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .tipcard.done{ opacity:.55; }
+  .tipcard .top{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .tag{ font-size:var(--fs-xs); color:var(--ink-dim); border:1px solid var(--line); padding:2px 8px; border-radius:999px; }
+  .tag.season{ color:var(--neon); border-color:rgba(200,255,61,0.35); }
+  .tipcard h3{ font-size:var(--fs-md); font-weight:700; line-height:1.45; }
+  .tipcard p{ font-size:var(--fs-sm); color:var(--ink-dim); }
+  .save{ display:flex; gap:20px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--line-soft); margin-top:auto; }
+  .save .k{ font-size:var(--fs-xs); color:var(--ink-faint); }
+  .save .v{ font-family:var(--font-mono); font-weight:600; font-size:1.1rem; }
+  .save .v.won{ color:var(--neon); }
+  .check{ display:flex; align-items:center; gap:8px; font-size:var(--fs-sm); color:var(--ink-dim); cursor:pointer; user-select:none; }
+  .check input{ width:16px; height:16px; accent-color:var(--neon); }
+  .summary{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:20px; align-items:center; background:var(--panel); border:1px solid var(--neon); padding:clamp(20px,3vw,28px); }
+  .summary h3{ font-size:var(--fs-lg); font-weight:900; letter-spacing:-0.01em; }
+  .summary h3 .num{ color:var(--neon); }
+  .summary p{ font-size:var(--fs-sm); color:var(--ink-dim); margin-top:6px; }
+  .disclaimer{ font-size:var(--fs-xs); color:var(--ink-faint); max-width:90ch; }
+
+  /* ---------- Data / footer ---------- */
+  details.api{ border:1px solid var(--line); background:var(--panel); }
+  details.api summary{ cursor:pointer; padding:14px 18px; font-size:var(--fs-sm); color:var(--ink-dim); list-style:none; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  details.api summary::-webkit-details-marker{ display:none; }
+  details.api summary::after{ content:"설정 열기"; color:var(--ink-faint); font-size:var(--fs-xs); }
+  details.api[open] summary::after{ content:"닫기"; }
+  .api-body{ padding:0 18px 18px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:end; }
+  .api-body .field{ min-width:0; }
+  .api-status{ grid-column:1 / -1; font-size:var(--fs-sm); color:var(--ink-dim); }
+  .api-status.bad{ color:var(--warn); }
+  .api-status.good{ color:var(--neon); }
+  .dl{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px 24px; align-items:center; }
+  .dl-actions{ display:flex; flex-wrap:wrap; gap:10px; }
+  .dl-actions .btn{ padding:11px 16px; font-size:var(--fs-sm); }
+  .dl-status{ grid-column:1 / -1; font-size:var(--fs-xs); color:var(--ink-faint); min-height:1em; }
+  .dl-status.good{ color:var(--neon); } .dl-status.bad{ color:var(--warn); }
+  .datapanel{ border:1px solid var(--line); background:var(--panel); padding:14px 18px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:var(--fs-sm); color:var(--ink-dim); }
+  @media (max-width:640px){ .dl{ grid-template-columns:minmax(0,1fr); } }
+  footer{ border-top:1px solid var(--line-soft); padding-block:32px 40px; margin-top:24px; }
+  .foot{ display:flex; flex-direction:column; gap:10px; font-size:var(--fs-xs); color:var(--ink-faint); }
+  .foot a{ color:var(--ink-dim); }
+
+  @media (max-width:920px){
+    .hero-grid, .grid-2{ grid-template-columns:minmax(0,1fr); }
+    .tiles{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .tips{ grid-template-columns:minmax(0,1fr); }
+    .steps .lbl-long{ display:none; }
+  }
+  @media (max-width:640px){
+    .topbar-inner{ gap:12px; }
+    .brand .wordmark{ display:none; }
+    .step-btn{ padding:6px 9px; }
+    .form{ grid-template-columns:minmax(0,1fr); }
+    .flow{ grid-template-columns:minmax(0,1fr); }
+    .flow > div + div{ border-left:0; border-top:1px solid var(--line); }
+    .annual, .meter-text{ grid-template-columns:minmax(0,1fr); gap:10px; }
+    .hbar{ grid-template-columns:5.5em minmax(0,1fr) 5.8em; gap:8px; }
+    .rank-row{ grid-template-columns:1.8em 6.2em minmax(0,1fr) 3.4em; gap:6px; }
+    .summary{ grid-template-columns:minmax(0,1fr); }
+    .api-body{ grid-template-columns:minmax(0,1fr); }
+  }
+</style>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+        <rect x="1" y="12" width="4" height="9" fill="var(--ink-faint)"/>
+        <rect x="9" y="6" width="4" height="15" fill="var(--ink-dim)"/>
+        <rect x="17" y="1" width="4" height="20" fill="var(--neon)"/>
+      </svg>
+      <span class="wordmark">동네와트</span>
+    </div>
+    <nav class="steps" aria-label="단계">
+      <button type="button" class="step-btn" data-go="input" aria-current="step"><span class="idx">1</span>우리 집<span class="lbl-long">&nbsp;입력</span></button>
+      <button type="button" class="step-btn" data-go="compare"><span class="idx">2</span>비교<span class="lbl-long">&nbsp;분석</span></button>
+      <button type="button" class="step-btn" data-go="tips"><span class="idx">3</span>절약 팁</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ================= STEP 1 ================= -->
+  <section id="step-input" class="step">
+    <div class="wrap hero">
+      <div class="hero-grid">
+        <div>
+          <h1 class="rise">같은 동네,<br>다른 전기 사용량</h1>
+          <p class="hero-lede rise d2">이번 달 사용량과 사는 지역을 입력하면, 한전 공개 데이터로 우리 시군구와 시도의 가구 평균과 비교해 드려요.</p>
+
+          <form id="form" class="form rise d3" novalidate>
+            <div class="field">
+              <label for="metro">시도</label>
+              <select id="metro" class="control"></select>
+            </div>
+            <div class="field">
+              <label for="city">시군구</label>
+              <select id="city" class="control"></select>
+            </div>
+            <div class="field full">
+              <span class="label" id="usage-label">이번 달 전기 사용량</span>
+              <div class="usage-row">
+                <div class="seg" role="group" aria-label="입력 기준">
+                  <button type="button" id="mode-kwh" data-mode="kwh" aria-pressed="true">kWh</button>
+                  <button type="button" id="mode-bill" data-mode="bill" aria-pressed="false">요금</button>
+                </div>
+                <div class="usage-input">
+                  <input id="value" class="control" inputmode="decimal" autocomplete="off" aria-labelledby="usage-label" aria-describedby="value-hint value-err">
+                  <span class="unit" id="value-unit">kWh</span>
+                </div>
+              </div>
+              <span class="hint" id="value-hint">고지서의 ‘당월 사용량’ 또는 ‘청구 금액’을 넣어 주세요. 입력하지 않은 값은 누진 요금표로 추정해요.</span>
+              <span class="err" id="value-err" hidden></span>
+            </div>
+            <div class="field">
+              <label for="month">사용 월</label>
+              <select id="month" class="control"></select>
+            </div>
+            <div class="field">
+              <label for="members">가구원 수</label>
+              <select id="members" class="control">
+                <option value="1">1명</option><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option><option value="5">5명 이상</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="housing">주거 형태</label>
+              <select id="housing" class="control">
+                <option value="apt">아파트</option>
+                <option value="house">단독·다가구 주택</option>
+                <option value="studio">원룸·오피스텔</option>
+              </select>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">비교 결과 보기</button>
+              <span class="example-note" id="example-note">예시 값이 들어 있어요. 우리 집 값으로 바꿔 주세요.</span>
+            </div>
+          </form>
+        </div>
+
+        <div class="hero-visual rise d2">
+          <div class="cap">
+            <span id="hero-cap-l"></span>
+            <span id="hero-cap-r" class="num"></span>
+          </div>
+          <div class="panel">
+            <div id="hero-chart" class="chart" aria-label="선택한 시도의 시군구별 가구 평균 사용량 막대그래프" role="img"></div>
+            <div class="hero-readout">
+              <div class="readout me"><span class="k">우리 집</span><span class="v" id="ro-me"></span></div>
+              <div class="readout"><span class="k" id="ro-city-k"></span><span class="v" id="ro-city"></span></div>
+              <div class="readout"><span class="k" id="ro-metro-k"></span><span class="v" id="ro-metro"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flow">
+        <div><div class="n">1</div><h3>우리 집 입력</h3><p>사용량이나 요금, 지역, 가구원 수를 넣어요. 저장하거나 전송하지 않아요.</p></div>
+        <div><div class="n">2</div><h3>한전 데이터와 비교</h3><p>시군구 가구 평균, 시도 평균, 최근 12개월 추이와 견줘 봐요.</p></div>
+        <div><div class="n">3</div><h3>절약 팁 확인</h3><p>누진 구간과 가구 조건에 맞춘 팁과 예상 절감액을 보여드려요.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STEP 2 ================= -->
+  <section id="step-compare" class="step" hidden>
+    <div class="wrap">
+      <div class="step-head">
+        <span class="kicker" id="cmp-kicker"></span>
+        <h2 id="cmp-title"></h2>
+        <div class="basis" id="cmp-basis"></div>
+      </div>
+
+      <div class="stack">
+        <div class="tiles" id="tiles"></div>
+        <div class="season" id="season"></div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">우리 집 vs 지역 평균</div>
+                <div class="panel-sub" id="bars-sub"></div>
+              </div>
+              <div class="seg" role="group" aria-label="단위">
+                <button type="button" data-unit="u" aria-pressed="true">kWh</button>
+                <button type="button" data-unit="b" aria-pressed="false">요금</button>
+              </div>
+            </div>
+            <div class="hbars" id="hbars"></div>
+            <p class="note" id="bars-note" style="margin-top:16px"></p>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title" id="rank-title"></div>
+                <div class="panel-sub" id="rank-sub"></div>
+              </div>
+              <div class="legend"><span><i class="sw me"></i>우리 집</span></div>
+            </div>
+            <p class="rank-summary" id="rank-summary"></p>
+            <div class="rank" id="rank" tabindex="0" aria-label="시군구별 평균 사용량 순위"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title" id="trend-title"></div>
+              <div class="panel-sub" id="trend-sub"></div>
+            </div>
+            <div class="seg" role="group" aria-label="보기">
+              <button type="button" data-trend="usage" aria-pressed="true">월별 사용량</button>
+              <button type="button" data-trend="annual" aria-pressed="false">연간 요금</button>
+            </div>
+          </div>
+          <div class="annual" id="annual" hidden></div>
+          <div class="legend" id="trend-legend" style="margin-bottom:10px"></div>
+          <div id="trend-chart" class="chart"></div>
+          <div class="chart-foot" id="trend-foot"></div>
+        </div>
+
+        <div class="panel dl">
+          <div>
+            <div class="panel-title">결과 내려받기</div>
+            <div class="panel-sub">입력값, 비교 결과, 12개월 추이, 절약 팁을 엑셀에서 바로 열리는 CSV로 저장해요. 파일은 이 브라우저에서 만들어지고 서버에는 저장되지 않아요.</div>
+          </div>
+          <div class="dl-actions">
+            <button type="button" class="btn btn-primary" data-dl="mine-csv">내 결과 CSV</button>
+            <button type="button" class="btn btn-ghost" data-dl="mine-json">내 결과 JSON</button>
+            <button type="button" class="btn btn-ghost" data-dl="region-csv"><span class="dl-region-label">지역 데이터 CSV</span></button>
+          </div>
+          <p class="dl-status" role="status"></p>
+        </div>
+
+        <div class="next-row">
+          <p class="muted" id="next-copy"></p>
+          <button type="button" class="btn btn-primary" data-go="tips">절약 팁 보기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STEP 3 ================= -->
+  <section id="step-tips" class="step" hidden>
+    <div class="wrap">
+      <div class="step-head">
+        <span class="kicker" id="tip-kicker"></span>
+        <h2 id="tip-title"></h2>
+      </div>
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">누진 구간에서 우리 집 위치</div>
+              <div class="panel-sub" id="meter-sub"></div>
+            </div>
+            <div class="legend"><span><i class="sw me-solid"></i>지금</span><span><i class="sw" style="border-color:var(--ink-dim);border-top-style:dashed"></i>팁 실천 후</span></div>
+          </div>
+          <div class="meter" id="meter"></div>
+          <div class="meter-text" id="meter-text"></div>
+        </div>
+
+        <div class="banner" id="tip-banner"></div>
+        <div class="tips" id="tips"></div>
+        <div class="summary" id="summary"></div>
+        <p class="disclaimer">예상 절감량은 일반적인 가전 사용 패턴을 가정해 만든 추정치예요. 실제 절감액은 기기 효율과 생활 방식에 따라 달라요. 요금은 주택용 저압 요금표(기본요금·전력량요금)에 기후환경요금 9원/kWh, 연료비조정요금 5원/kWh, 부가가치세 10%, 전력산업기반기금 2.7%를 더해 계산했고, 복지·대가족 할인은 넣지 않았어요.</p>
+        <div class="panel dl">
+          <div>
+            <div class="panel-title">결과 내려받기</div>
+            <div class="panel-sub">입력값, 비교 결과, 12개월 추이, 절약 팁을 엑셀에서 바로 열리는 CSV로 저장해요. 파일은 이 브라우저에서 만들어지고 서버에는 저장되지 않아요.</div>
+          </div>
+          <div class="dl-actions">
+            <button type="button" class="btn btn-primary" data-dl="mine-csv">내 결과 CSV</button>
+            <button type="button" class="btn btn-ghost" data-dl="mine-json">내 결과 JSON</button>
+            <button type="button" class="btn btn-ghost" data-dl="region-csv"><span class="dl-region-label">지역 데이터 CSV</span></button>
+          </div>
+          <p class="dl-status" role="status"></p>
+        </div>
+
+        <div class="next-row">
+          <button type="button" class="btn btn-ghost" data-go="compare">비교 결과로 돌아가기</button>
+          <button type="button" class="btn btn-ghost" data-go="input">다른 값으로 다시 비교</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <div class="datapanel" id="api">
+      <span>데이터 연결</span>
+      <span class="chip" id="data-chip"><i class="dot"></i><span id="data-chip-t"></span></span>
+      <span id="api-status"></span>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>데이터: 한국전력공사 전력데이터 개방포털, 가구평균 전력사용량 API (시군구별 월간 가구 평균 사용량·요금). <span id="foot-range"></span></span>
+    <span>2026년 7월 전남광주통합특별시 출범으로 광주광역시·전라남도는 하나의 시도로 묶어 보여드려요. 인천광역시 제물포구·영종구·검단구·서해구, 경기도 화성시 일부 구는 행정구역 개편 이후 데이터만 있어요.</span>
+    <span>© 2026 동네와트. 디자인 시안이며, 비교 결과는 참고용이에요.</span>
+  </div>
+</footer>
+
+<script type="application/json" id="kepco-data">__DATA__</script>
+<script>
+(function(){
+  'use strict';
+
+  /* ---------------- data ---------------- */
+  var DATA = JSON.parse(document.getElementById('kepco-data').textContent);
+  var ORDER = ['11','26','27','28','30','31','36','41','51','43','44','52','12','47','48','50'];
+  // 프록시 서버 주소. GitHub Pages처럼 다른 주소에 올린 화면은 <meta name="dongne-api">에 적힌
+  // Worker 주소를 쓰고, Worker가 직접 서비스하는 화면은 같은 주소의 /api를 쓴다.
+  var apiMeta = document.querySelector('meta[name="dongne-api"]');
+  var API_ROOT = (apiMeta && apiMeta.content ? apiMeta.content : '/api').replace(/\/+$/, '');
+  var liveMetros = {};               // 프록시에서 최신 데이터를 받은 시도 (없으면 페이지에 저장된 데이터 사용)
+
+  /* ---------------- tariff (주택용 저압) ---------------- */
+  var TAR = { base:[910,1600,7300], rate:[120,214.6,307.3], climate:9, fuel:5, vat:0.10, fund:0.027 };
+  function tiers(m){ return (m===7||m===8) ? [300,450] : [200,400]; }
+  function tierOf(k,m){ var t=tiers(m); return k<=t[0]?0:(k<=t[1]?1:2); }
+  function billFor(k,m){
+    k=Math.max(0,k); var t=tiers(m), e=0;
+    e += Math.min(k,t[0])*TAR.rate[0];
+    if(k>t[0]) e += (Math.min(k,t[1])-t[0])*TAR.rate[1];
+    if(k>t[1]) e += (k-t[1])*TAR.rate[2];
+    var sub = TAR.base[tierOf(k,m)] + Math.floor(e) + Math.floor(k*TAR.climate) + Math.floor(k*TAR.fuel);
+    var vat = Math.round(sub*TAR.vat);
+    var fund = Math.floor(sub*TAR.fund/10)*10;
+    return Math.floor((sub+vat+fund)/10)*10;
+  }
+  function kwhForBill(b,m){
+    var lo=0, hi=5000;
+    for(var i=0;i<50;i++){ var mid=(lo+hi)/2; if(billFor(mid,m)<b) lo=mid; else hi=mid; }
+    return Math.round(hi);
+  }
+
+  /* ---------------- helpers ---------------- */
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function fmt(n){ return Math.round(n).toLocaleString('ko-KR'); }
+  function won(n){ return fmt(n)+'원'; }
+  function ym(s){ var p=s.split('-'); return { y:+p[0], m:+p[1] }; }
+  function ymLabel(s){ var o=ym(s); return o.y+'년 '+o.m+'월'; }
+  function monthsOf(code){ return DATA.metros[code].months || DATA.months; }
+  function cityObj(code,city){ return DATA.metros[code].cities[city]; }
+  function sortKo(a){ return a.slice().sort(function(x,y){ return x.localeCompare(y,'ko'); }); }
+  function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+  function niceStep(raw){ var p=Math.pow(10,Math.floor(Math.log10(raw))), n=raw/p; return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p; }
+  function axis(max,count){ var step=niceStep(max/(count||4)); var top=Math.ceil(max/step)*step; var t=[]; for(var v=0; v<=top+1e-9; v+=step) t.push(v); return { top:top, ticks:t }; }
+  function compact(v){ return v>=10000 ? (Math.round(v/1000)/10)+'만' : fmt(v); }
+
+  function metroSeries(code,key){
+    var cs=DATA.metros[code].cities, n=monthsOf(code).length, out=[];
+    for(var i=0;i<n;i++){
+      var s=0,w=0;
+      for(var c in cs){ var v=cs[c][key][i]; if(v!=null){ s+=v*cs[c].h; w+=cs[c].h; } }
+      out.push(w?s/w:null);
+    }
+    return out;
+  }
+  function metroLatest(code,key){ var s=metroSeries(code,key); return s[s.length-1]; }
+  function interp(arr){
+    var a=arr.slice(), n=a.length;
+    for(var i=0;i<n;i++){
+      if(a[i]!=null) continue;
+      var l=i-1; while(l>=0&&a[l]==null) l--;
+      var r=i+1; while(r<n&&arr[r]==null) r++;
+      if(l>=0&&r<n) a[i]=a[l]+(arr[r]-a[l])*(i-l)/(r-l);
+      else if(l>=0) a[i]=a[l]; else if(r<n) a[i]=arr[r];
+    }
+    return a;
+  }
+  // 빈 달은 시도 추이에 맞춰 채우고, 그래도 비면 앞뒤 달로 보간 (연간 합계용)
+  function filledCity(code,city,key){
+    var s=cityObj(code,city)[key], m=metroSeries(code,key), ratio=[], filled=false;
+    for(var i=0;i<s.length;i++) if(s[i]!=null&&m[i]!=null) ratio.push(s[i]/m[i]);
+    var k = ratio.length ? ratio.reduce(function(a,b){return a+b;},0)/ratio.length : 1;
+    var out = s.map(function(v,i){ if(v!=null) return v; filled=true; return m[i]!=null ? m[i]*k : null; });
+    return { values: interp(out), filled: filled };
+  }
+
+  /* ---------------- state ---------------- */
+  var S = { metro:'11', city:'마포구', month:9, mode:'kwh', value:310, members:2, housing:'apt', example:true };
+  var V = { unit:'u', trend:'usage', done:{} };
+  var R = null;   // derived results
+
+  (function initMonth(){ var d=new Date(); var pm=d.getMonth(); S.month = pm===0 ? 12 : pm; })();
+
+  /* ---------------- form ---------------- */
+  var elMetro=$('metro'), elCity=$('city'), elValue=$('value'), elMonth=$('month'), elMembers=$('members'), elHousing=$('housing');
+
+  function fillMetros(){
+    elMetro.innerHTML = ORDER.filter(function(c){ return DATA.metros[c]; }).map(function(c){
+      return '<option value="'+c+'">'+esc(DATA.metros[c].name)+'</option>';
+    }).join('');
+    elMetro.value=S.metro;
+  }
+  function fillCities(){
+    var names=sortKo(Object.keys(DATA.metros[S.metro].cities));
+    elCity.innerHTML = names.map(function(n){ return '<option>'+esc(n)+'</option>'; }).join('');
+    if(names.indexOf(S.city)<0) S.city=names[0];
+    elCity.value=S.city;
+  }
+  function fillMonths(){
+    var h=''; for(var m=1;m<=12;m++) h+='<option value="'+m+'">'+m+'월'+((m===7||m===8)?' (하계 누진 완화)':'')+'</option>';
+    elMonth.innerHTML=h; elMonth.value=String(S.month);
+  }
+  function setMode(mode){
+    S.mode=mode;
+    $('mode-kwh').setAttribute('aria-pressed', mode==='kwh');
+    $('mode-bill').setAttribute('aria-pressed', mode==='bill');
+    $('value-unit').textContent = mode==='kwh' ? 'kWh' : '원';
+  }
+  function parseValue(){ var v=parseFloat(String(elValue.value).replace(/[^0-9.]/g,'')); return isFinite(v)?v:NaN; }
+  function currentKwh(){
+    var v=parseValue(); if(!(v>0)) return null;
+    return S.mode==='kwh' ? v : kwhForBill(v,S.month);
+  }
+
+  elMetro.addEventListener('change',function(){ S.metro=elMetro.value; fillCities(); markEdited(); drawHero(); setChip(); loadRegion(S.metro); });
+  elCity.addEventListener('change',function(){ S.city=elCity.value; markEdited(); drawHero(); });
+  elMonth.addEventListener('change',function(){ S.month=+elMonth.value; markEdited(); drawHero(); });
+  elValue.addEventListener('input',function(){ markEdited(); drawHero(); });
+  [elMembers,elHousing].forEach(function(el){ el.addEventListener('change',markEdited); });
+  [$('mode-kwh'),$('mode-bill')].forEach(function(b){
+    b.addEventListener('click',function(){
+      var k=currentKwh(), m=b.getAttribute('data-mode'); if(m===S.mode) return;
+      setMode(m);
+      if(k){ elValue.value = m==='kwh' ? Math.round(k) : billFor(k,S.month); }
+      markEdited(); drawHero();
+    });
+  });
+  function markEdited(){ if(S.example){ S.example=false; $('example-note').textContent='입력값은 이 화면에서만 쓰이고 저장되지 않아요.'; } }
+
+  function applyForm(){
+    var v=parseValue(), err=$('value-err');
+    var bad = !(v>0) || (S.mode==='kwh' && v>3000) || (S.mode==='bill' && (v<1500 || v>2000000));
+    if(bad){
+      err.textContent = S.mode==='kwh' ? '사용량을 1~3,000kWh 사이 숫자로 입력해 주세요.' : '요금을 1,500~2,000,000원 사이 숫자로 입력해 주세요.';
+      err.hidden=false; elValue.focus(); return false;
+    }
+    err.hidden=true;
+    S.value=v; S.members=+elMembers.value; S.housing=elHousing.value;
+    compute(); renderCompare(); renderTips(); syncDlLabels(); setChip();
+    return true;
+  }
+  $('form').addEventListener('submit',function(e){ e.preventDefault(); if(applyForm()) go('compare'); });
+
+  /* ---------------- derive ---------------- */
+  function compute(){
+    var code=S.metro, city=S.city, mo=monthsOf(code), L=mo.length-1, c=cityObj(code,city);
+    var kwh = S.mode==='kwh' ? S.value : kwhForBill(S.value,S.month);
+    var bill = S.mode==='bill' ? S.value : billFor(kwh,S.month);
+    // 입력한 달 = 오늘 기준으로 가장 최근의 그 달(예: 11월에 5월을 넣으면 올해 5월, 12월을 넣으면 작년 12월).
+    // 그 달 한전 데이터가 있으면 같은 달끼리 비교하고, 아직 공개 전이면 가장 최근 공개월과 비교한다.
+    var now=new Date(), uy = S.month<=now.getMonth()+1 ? now.getFullYear() : now.getFullYear()-1;
+    var userYM = uy+'-'+(S.month<10?'0':'')+S.month, ci=mo.indexOf(userYM);
+    var exact = ci>=0 && c.u[ci]!=null && c.b[ci]!=null;
+    if(!exact) ci=L;
+    var cu=c.u[ci], cb=c.b[ci], mu=metroSeries(code,'u')[ci], mb=metroSeries(code,'b')[ci];
+    var si=-1; for(var i=0;i<mo.length;i++) if(ym(mo[i]).m===S.month) si=i;
+    var fu=filledCity(code,city,'u'), fb=filledCity(code,city,'b');
+    var refU = si>=0 ? fu.values[si] : null;
+    var ratio = refU ? kwh/refU : kwh/(fu.values.reduce(function(a,b){return a+b;},0)/fu.values.length);
+    var myMonthly = fu.values.map(function(u,i){ var k=u*ratio; return { k:k, b:billFor(k, ym(mo[i]).m) }; });
+    R = {
+      code:code, city:city, metroName:DATA.metros[code].name, months:mo, latest:mo[L], L:ci, cmp:mo[ci], exact:exact, userYM:userYM,
+      kwh:kwh, bill:bill, cu:cu, cb:cb, ch:c.h, mu:mu, mb:mb,
+      diff:(kwh-cu)/cu, diffBill:(bill-cb)/cb,
+      seasonIdx:si, seasonRaw: si>=0 ? c.u[si] : null, seasonFilled: si>=0 && c.u[si]==null,
+      fu:fu, fb:fb, myMonthly:myMonthly,
+      myAnnual: myMonthly.reduce(function(a,o){return a+o.b;},0),
+      cityAnnual: fb.values.reduce(function(a,b){return a+b;},0),
+      myAnnualK: myMonthly.reduce(function(a,o){return a+o.k;},0),
+      cityAnnualK: fu.values.reduce(function(a,b){return a+b;},0)
+    };
+  }
+
+  /* ---------------- steps ---------------- */
+  var STEPS=['input','compare','tips'];
+  function go(step, noScroll){
+    STEPS.forEach(function(s){ $('step-'+s).hidden = s!==step; });
+    document.querySelectorAll('.step-btn').forEach(function(b){
+      if(b.getAttribute('data-go')===step) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current');
+    });
+    if(step==='compare') requestAnimationFrame(drawTrend);
+    if(step==='input') requestAnimationFrame(drawHero);
+    if(!noScroll) window.scrollTo({ top:0, behavior:'auto' });
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-go]'); if(!b) return;
+    var to=b.getAttribute('data-go');
+    if(to!=='input' && !$('step-input').hidden && !applyForm()) return;
+    go(to);
+  });
+
+  /* ---------------- hero chart ---------------- */
+  function drawHero(){
+    var wrap=$('hero-chart'); if(!wrap.clientWidth) return;
+    var code=S.metro, mo=monthsOf(code), L=mo.length-1, cs=DATA.metros[code].cities;
+    var rows=Object.keys(cs).map(function(n){ return { n:n, v:cs[n].u[L] }; }).filter(function(r){ return r.v!=null; }).sort(function(a,b){ return a.v-b.v; });
+    var me=currentKwh();
+    var W=wrap.clientWidth, H=W<480?210:240, pl=40, pr=8, pt=34, pb=22;
+    var max=Math.max(me||0, rows[rows.length-1].v)*1.06, ax=axis(max,4);
+    var y=function(v){ return pt+(H-pt-pb)*(1-v/ax.top); };
+    var n=rows.length, gap=n>30?2:3, bw=Math.max(2,((W-pl-pr)-gap*(n-1))/n);
+    if(n===1) bw=Math.min(bw,80);
+    var g='';
+    ax.ticks.forEach(function(t){ g+='<line class="grid" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(t)+'" y2="'+y(t)+'"/><text x="'+(pl-6)+'" y="'+(y(t)+4)+'" text-anchor="end">'+fmt(t)+'</text>'; });
+    var hx=null, hv=null;
+    rows.forEach(function(r,i){
+      var x=pl+i*(bw+gap), sel=r.n===S.city;
+      g+='<rect class="'+(sel?'b-hi':'b')+'" x="'+x.toFixed(1)+'" y="'+y(r.v).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(y(0)-y(r.v)).toFixed(1)+'"><title>'+esc(r.n)+' '+fmt(r.v)+'kWh</title></rect>';
+      if(sel){ hx=x+bw/2; hv=r.v; }
+    });
+    g+='<line class="axis" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'"/>';
+    if(hx!=null){
+      var anchor = hx<pl+60?'start':(hx>W-pr-60?'end':'middle');
+      g+='<line class="axis" x1="'+hx+'" x2="'+hx+'" y1="'+(pt-8)+'" y2="'+y(hv)+'" stroke-dasharray="2 3"/>';
+      g+='<text class="lbl" x="'+hx+'" y="'+(pt-14)+'" text-anchor="'+anchor+'">'+esc(S.city)+' '+fmt(hv)+'</text>';
+    }
+    if(me){
+      var ym_=y(me);
+      var ly = ym_-6;
+      if(ly < pt+4 || (hx!=null && Math.abs(ly-(pt-14))<14)) ly = ym_+15;
+      g+='<line class="ref-me" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ym_+'" y2="'+ym_+'"/>';
+      g+='<text class="lbl-me" x="'+(W-pr)+'" y="'+ly+'" text-anchor="end">우리 집 '+fmt(me)+'</text>';
+    }
+    g+='<text x="'+(pl)+'" y="'+(H-4)+'" text-anchor="start">적게 쓰는 시군구</text><text x="'+(W-pr)+'" y="'+(H-4)+'" text-anchor="end">많이 쓰는 시군구</text>';
+    wrap.innerHTML='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+g+'</svg>';
+
+    $('hero-cap-l').textContent = DATA.metros[code].name+' '+n+'개 시군구 가구 평균 (kWh)';
+    $('hero-cap-r').textContent = ymLabel(mo[L])+' 한전 공개';
+    $('ro-me').innerHTML = me ? fmt(me)+'<small>kWh</small>' : '<span class="faint">입력 전</span>';
+    $('ro-city-k').textContent = S.city+' 평균';
+    $('ro-city').innerHTML = fmt(cs[S.city].u[L])+'<small>kWh</small>';
+    $('ro-metro-k').textContent = DATA.metros[code].name+' 평균';
+    $('ro-metro').innerHTML = fmt(metroLatest(code,'u'))+'<small>kWh</small>';
+  }
+
+  /* ---------------- compare ---------------- */
+  function pct(d){ var p=Math.round(Math.abs(d)*100); return p+'%'; }
+  function diffWord(d){ return Math.abs(d)<0.03 ? 'even' : (d<0?'under':'over'); }
+
+  function renderCompare(){
+    var r=R, w=diffWord(r.diff);
+    $('cmp-kicker').textContent = r.metroName+' '+r.city+' · '+S.month+'월 우리 집 '+fmt(r.kwh)+'kWh';
+    $('cmp-title').innerHTML = w==='even'
+      ? esc(r.city)+' 가구 평균과 <span class="hl">비슷하게</span> 썼어요'
+      : esc(r.city)+' 가구 평균보다 <span class="hl'+(w==='over'?' over':'')+'">'+pct(r.diff)+' '+(w==='over'?'더':'적게')+'</span> 썼어요';
+    var basis = '<span class="chip"><i class="dot"></i>비교 기준 '+ymLabel(r.cmp)+(r.exact?' (입력한 달)':' (가장 최근 공개월)')+'</span>'
+      + '<span class="chip">'+esc(r.city)+' '+fmt(r.ch)+'가구</span>'
+      + '<span class="chip'+(liveMetros[r.code]?' live':'')+'"><i class="dot"></i>'+(liveMetros[r.code]?'한전 API 실시간':'한전 API 저장 데이터')+'</span>';
+    $('cmp-basis').innerHTML = basis;
+
+    var pillCls = w==='even'?'pill even':(w==='over'?'pill over':'pill');
+    var billNote = S.mode==='kwh' ? '요금표 기준 추정' : '입력한 요금';
+    $('tiles').innerHTML =
+      tile('me','우리 집', fmt(r.kwh), 'kWh', won(r.bill)+' · '+billNote) +
+      tile('',r.city+' 평균', fmt(r.cu), 'kWh', won(r.cb)) +
+      tile('',r.metroName+' 평균', fmt(r.mu), 'kWh', won(r.mb)) +
+      '<div class="tile"><span class="k">'+esc(r.city)+' 평균 대비</span><span class="'+pillCls+'">'+(w==='even'?'±':(r.diff<0?'−':'+'))+pct(r.diff)+'</span><span class="s">'+billCmp(r)+'</span></div>';
+
+    // 계절 보정 안내
+    var sm=S.month, sh='';
+    if(r.exact){
+      sh = '<i class="mark"></i><p>입력한 달과 같은 '+ymLabel(r.cmp)+' 한전 데이터와 비교했어요. 한전 데이터는 '+ymLabel(r.latest)+'까지 공개되어 있어요.</p>';
+    } else if(r.seasonIdx>=0){
+      var sv = r.fu.values[r.seasonIdx], sd=(r.kwh-sv)/sv, sy=ym(r.months[r.seasonIdx]).y;
+      sh = '<i class="mark"></i><p>'+ymLabel(r.userYM)+' 데이터는 아직 공개되지 않아 가장 최근 공개월인 '+ymLabel(r.cmp)+'과 비교했어요. 계절을 맞춰 보면 '
+        + sy+'년 '+sm+'월 '+esc(r.city)+' 가구 평균은 <strong class="num">'+fmt(sv)+'kWh</strong>'+(r.seasonFilled?'(추정)':'')+'였고, 우리 집은 이보다 <strong>'
+        + pct(sd)+' '+(Math.abs(sd)<0.03?'차이로 비슷해요':(sd<0?'적어요':'많아요'))+'</strong>.</p>';
+    } else {
+      sh = '<i class="mark"></i><p>'+ymLabel(r.userYM)+' 데이터는 아직 공개되지 않아 가장 최근 공개월인 '+ymLabel(r.cmp)+'과 비교했어요.</p>';
+    }
+    $('season').innerHTML = sh;
+
+    renderBars(); renderRank();
+    $('trend-title').textContent = r.city+' 최근 12개월';
+    $('trend-sub').textContent = ymLabel(r.months[0])+' ~ '+ymLabel(r.latest)+' · 한전 가구 평균';
+    var gap = r.fu.filled || r.fb.filled;
+    $('next-copy').textContent = w==='over' ? '평균보다 많이 쓰는 편이에요. 어디서 줄일 수 있는지 확인해 보세요.' : '지금도 잘 쓰고 있어요. 조금 더 줄일 수 있는 곳을 찾아볼까요?';
+    renderTrendFoot(gap);
+  }
+  function billCmp(r){
+    if(!r.exact && r.seasonIdx>=0){
+      var sb=r.fb.values[r.seasonIdx], d=(r.bill-sb)/sb;
+      return '요금은 '+ym(r.months[r.seasonIdx]).y+'년 '+S.month+'월 평균보다 '+(d<0?'−':'+')+pct(d);
+    }
+    return '요금 '+(r.diffBill<0?'−':'+')+pct(r.diffBill);
+  }
+  function tile(cls,k,v,u,s){
+    return '<div class="tile '+cls+'"><span class="k">'+esc(k)+'</span><span class="v">'+v+'<small>'+u+'</small></span><span class="s">'+esc(s)+'</span></div>';
+  }
+
+  function renderBars(){
+    var r=R, u=V.unit;
+    var rows = u==='u'
+      ? [['우리 집',r.kwh,true],[r.city+' 평균',r.cu],[r.metroName+' 평균',r.mu]]
+      : [['우리 집',r.bill,true],[r.city+' 평균',r.cb],[r.metroName+' 평균',r.mb]];
+    var max=Math.max.apply(null,rows.map(function(x){return x[1];}))*1.05;
+    $('hbars').innerHTML = rows.map(function(x){
+      return '<div class="hbar'+(x[2]?' me':'')+'"><span class="name" title="'+esc(x[0])+'">'+esc(x[0])+'</span><div class="track"><div class="fill" style="width:'+(x[1]/max*100).toFixed(1)+'%"></div></div><span class="val">'+(u==='u'?fmt(x[1])+' kWh':won(x[1]))+'</span></div>';
+    }).join('');
+    $('bars-sub').textContent = ymLabel(r.cmp)+' 가구 평균 기준';
+    $('bars-note').textContent = u==='u'
+      ? '시도 평균은 시군구별 평균을 가구 수로 가중해 계산했어요.'
+      : (S.mode==='kwh' ? '우리 집 요금은 누진 요금표로 추정한 값이고, 지역 평균은 실제 청구액 평균이라 할인 등으로 조금 낮게 나올 수 있어요.' : '지역 평균은 한전 실제 청구액 평균이에요.');
+    document.querySelectorAll('[data-unit]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-unit')===u); });
+  }
+  document.querySelectorAll('[data-unit]').forEach(function(b){ b.addEventListener('click',function(){ V.unit=b.getAttribute('data-unit'); renderBars(); }); });
+
+  function renderRank(){
+    var r=R, cs=DATA.metros[r.code].cities, L=r.L;
+    var rows=Object.keys(cs).map(function(n){ return { n:n, v:cs[n].u[L] }; }).sort(function(a,b){ return a.v-b.v; });
+    var max=Math.max(r.kwh, rows[rows.length-1].v)*1.04, pos=0, below=0;
+    rows.forEach(function(x,i){ if(x.n===r.city) pos=i+1; if(x.v>r.kwh) below++; });
+    $('rank-title').textContent = r.metroName+' '+rows.length+'개 시군구 순위';
+    $('rank-sub').textContent = '가구 평균 사용량이 적은 순 · '+ymLabel(r.cmp);
+    var mk=(r.kwh/max*100).toFixed(1);
+    $('rank').innerHTML = rows.map(function(x,i){
+      var sel=x.n===r.city;
+      return '<div class="rank-row'+(sel?' sel':'')+'"><span class="r">'+(i+1)+'</span><span class="nm" title="'+esc(x.n)+'">'+esc(x.n)+'</span><div class="tr"><div class="f" style="width:'+(x.v/max*100).toFixed(1)+'%"></div><i class="mk" style="left:'+mk+'%"></i></div><span class="vv">'+fmt(x.v)+'</span></div>';
+    }).join('');
+    $('rank-summary').innerHTML = rows.length===1
+      ? esc(r.metroName)+'는 시군구가 하나라 시도 평균과 같아요.'
+      : esc(r.city)+'는 '+rows.length+'곳 중 적게 쓰는 순 <strong>'+pos+'번째</strong>예요. 우리 집 사용량은 <strong>'+below+'곳</strong>의 가구 평균보다 적어요.';
+    var sel=$('rank').querySelector('.sel');
+    if(sel){ var box=$('rank'); box.scrollTop = Math.max(0, sel.offsetTop - box.offsetTop - box.clientHeight/2); }
+  }
+
+  /* ---------------- trend chart ---------------- */
+  document.querySelectorAll('[data-trend]').forEach(function(b){
+    b.addEventListener('click',function(){ V.trend=b.getAttribute('data-trend');
+      document.querySelectorAll('[data-trend]').forEach(function(x){ x.setAttribute('aria-pressed', x===b); });
+      drawTrend(); renderTrendFoot(R.fu.filled||R.fb.filled);
+    });
+  });
+
+  function renderTrendFoot(gap){
+    var r=R, h='';
+    if(V.trend==='usage'){
+      h += '<p class="note">점선은 우리 집 '+S.month+'월 사용량이에요. 테두리 원은 같은 달('+S.month+'월)의 '+esc(r.city)+' 평균이에요.</p>';
+    } else {
+      h += '<p class="note">우리 집 월별 요금은 입력한 '+S.month+'월 사용량이 '+esc(r.city)+' 평균과 같은 계절 흐름을 따른다고 보고 누진 요금표로 추정했어요.</p>';
+    }
+    if(gap) h += '<p class="note faint">일부 달은 한전 API 응답이 없어 그래프에서 비워 두었고, 연간 합계에는 시도 추이로 추정한 값을 넣었어요.</p>';
+    $('trend-foot').innerHTML=h;
+  }
+
+  function drawTrend(){
+    var wrap=$('trend-chart'); if(!R || !wrap.clientWidth) return;
+    var r=R, mo=r.months, n=mo.length, c=cityObj(r.code,r.city), W=wrap.clientWidth, H=W<520?240:280;
+    var pl=W<520?40:52, pr=14, pt=18, pb=40, usage=V.trend==='usage';
+    var annual=$('annual'); annual.hidden = usage;
+    var legend = usage
+      ? '<span><i class="sw city"></i>'+esc(r.city)+' 평균</span><span><i class="sw metro"></i>'+esc(r.metroName)+' 평균</span><span><i class="sw me"></i>우리 집 '+S.month+'월</span>'
+      : '<span><i class="sw barsw"></i>'+esc(r.city)+' 평균 요금</span><span><i class="sw me-solid"></i>우리 집 예상 요금</span>';
+    $('trend-legend').innerHTML=legend;
+
+    var series, max;
+    var mU=metroSeries(r.code,'u');
+    if(usage){
+      max=Math.max(r.kwh, Math.max.apply(null,c.u.filter(nn)), Math.max.apply(null,mU.filter(nn)));
+    } else {
+      max=Math.max(Math.max.apply(null,c.b.filter(nn)), Math.max.apply(null,r.myMonthly.map(function(o){return o.b;})));
+      var d=(r.myAnnual-r.cityAnnual)/r.cityAnnual;
+      annual.innerHTML =
+        '<div class="me"><div class="k">우리 집 연간 예상 요금</div><div class="v">'+won(r.myAnnual)+'</div></div>'+
+        '<div><div class="k">'+esc(r.city)+' 가구 평균 연간 요금</div><div class="v">'+won(r.cityAnnual)+'</div></div>'+
+        '<div><div class="k">차이 (12개월 합계)</div><div class="v">'+(d<0?'−':'+')+won(Math.abs(r.myAnnual-r.cityAnnual))+'</div></div>';
+    }
+    var ax=axis(max*1.05,4);
+    var step=(W-pl-pr)/n;
+    var x=function(i){ return pl+step*(i+0.5); };
+    var y=function(v){ return pt+(H-pt-pb)*(1-v/ax.top); };
+    var g='';
+    ax.ticks.forEach(function(t){ g+='<line class="grid" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(t)+'" y2="'+y(t)+'"/><text x="'+(pl-6)+'" y="'+(y(t)+4)+'" text-anchor="end">'+(usage?fmt(t):compact(t))+'</text>'; });
+    g+='<line class="axis" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'"/>';
+    var every = W<420?3:(W<560?2:1);
+    mo.forEach(function(s,i){
+      var o=ym(s);
+      if(i%every===0 || i===n-1) g+='<text x="'+x(i)+'" y="'+(H-pb+16)+'" text-anchor="middle">'+o.m+'월</text>';
+      if(i===0 || o.m===1) g+='<text x="'+x(i)+'" y="'+(H-pb+31)+'" text-anchor="middle">'+o.y+'</text>';
+    });
+
+    if(usage){
+      g+=path(mU,'s-metro');
+      g+=path(c.u,'s-city');
+      c.u.forEach(function(v,i){ if(v!=null) g+='<circle class="d-city" cx="'+x(i)+'" cy="'+y(v)+'" r="'+(i===n-1?3.5:2.5)+'"/>'; });
+      if(r.seasonIdx>=0 && c.u[r.seasonIdx]!=null) g+='<circle class="ring" cx="'+x(r.seasonIdx)+'" cy="'+y(c.u[r.seasonIdx])+'" r="8"/>';
+      var yy=y(r.kwh);
+      g+='<line class="ref-me" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy+'" y2="'+yy+'"/>';
+      g+='<text class="lbl-me" x="'+(W-pr)+'" y="'+(yy-7)+'" text-anchor="end">우리 집 '+fmt(r.kwh)+'kWh</text>';
+    } else {
+      var bw=Math.min(28, step*0.55);
+      c.b.forEach(function(v,i){ if(v!=null) g+='<rect class="b-month" x="'+(x(i)-bw/2)+'" y="'+y(v)+'" width="'+bw+'" height="'+(y(0)-y(v))+'"/>'; });
+      var mb=r.myMonthly.map(function(o){return o.b;});
+      g+=path(mb,'s-me');
+      mb.forEach(function(v,i){ g+='<circle class="d-me" cx="'+x(i)+'" cy="'+y(v)+'" r="3"/>'; });
+    }
+    g+='<line class="hover-line" id="hl" x1="0" x2="0" y1="'+pt+'" y2="'+y(0)+'" visibility="hidden"/>';
+    mo.forEach(function(s,i){ g+='<rect class="hit" data-i="'+i+'" x="'+(x(i)-step/2)+'" y="'+pt+'" width="'+step+'" height="'+(y(0)-pt)+'"/>'; });
+    wrap.innerHTML='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(r.city)+' 12개월 추이 그래프">'+g+'</svg><div class="tip" id="ttip" hidden></div>';
+
+    function path(arr,cls){
+      var d='', pen=false;
+      arr.forEach(function(v,i){ if(v==null){ pen=false; return; } d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)+' '; pen=true; });
+      return d ? '<path class="'+cls+'" d="'+d+'"/>' : '';
+    }
+    var tipEl=$('ttip'), hl=$('hl');
+    wrap.querySelectorAll('.hit').forEach(function(h){
+      h.addEventListener('pointerenter',function(){
+        var i=+h.getAttribute('data-i'), o=ym(mo[i]), rows='';
+        if(usage){
+          rows+=trow(r.city, c.u[i]==null?'자료 없음':fmt(c.u[i])+' kWh','');
+          rows+=trow(r.metroName, mU[i]==null?'자료 없음':fmt(mU[i])+' kWh','');
+        } else {
+          rows+=trow(r.city+' 평균', c.b[i]==null?'자료 없음':won(c.b[i]),'');
+          rows+=trow('우리 집 예상', won(r.myMonthly[i].b),'me');
+        }
+        tipEl.innerHTML='<b>'+o.y+'년 '+o.m+'월</b>'+rows;
+        tipEl.hidden=false;
+        var tx=x(i)+12, tw=tipEl.offsetWidth; if(tx+tw>W) tx=x(i)-tw-12;
+        tipEl.style.left=Math.max(0,tx)+'px'; tipEl.style.top=(pt+4)+'px';
+        hl.setAttribute('x1',x(i)); hl.setAttribute('x2',x(i)); hl.setAttribute('visibility','visible');
+      });
+    });
+    wrap.querySelector('svg').addEventListener('pointerleave',function(){ tipEl.hidden=true; hl.setAttribute('visibility','hidden'); });
+  }
+  function nn(v){ return v!=null; }
+  function trow(k,v,cls){ return '<div class="row '+cls+'"><span>'+esc(k)+'</span><span class="num">'+v+'</span></div>'; }
+
+  /* ---------------- tips ---------------- */
+  var TIPS = [
+    { id:'standby', tag:'상시', title:'안 쓰는 플러그는 멀티탭 스위치로 끄기',
+      desc:'셋톱박스, 공유기, 충전기, 전자레인지 시계처럼 꺼져 있어도 전기를 쓰는 대기전력은 가정 사용량의 6% 안팎이에요. 잘 때와 외출할 때 스위치를 내려 보세요.',
+      kwh:function(c){ return clamp(c.kwh*0.06,4,30); } },
+    { id:'ac', tag:'여름철', season:[6,7,8,9], title:'에어컨은 26℃에 두고 선풍기와 함께',
+      desc:'설정 온도를 1℃ 올리면 냉방 전력이 7%가량 줄어요. 선풍기로 찬 공기를 돌리면 26℃도 덥지 않아요. 필터를 2주마다 청소하면 효율이 더 좋아져요.',
+      kwh:function(c){ return clamp(c.kwh*0.12,10,70); } },
+    { id:'heat', tag:'겨울철', season:[11,12,1,2,3], title:'전기장판·온풍기는 타이머로 짧게',
+      desc:'전기장판은 잠들기 전에 예열하고 2~3시간 뒤 꺼지도록 맞추세요. 온풍기는 문을 닫은 방에서만 쓰고, 문풍지와 두꺼운 커튼으로 열이 새는 곳을 막아 주세요.',
+      kwh:function(c){ return clamp(c.kwh*0.10,8,60); } },
+    { id:'shoulder', tag:'환절기', season:[4,5,10], title:'환절기에는 제습기·전기히터 대신 환기',
+      desc:'일교차가 큰 봄가을에는 아침저녁 10분 맞통풍 환기만으로 습도와 온도를 맞출 수 있어요. 제습기는 장마철에만 꺼내 쓰세요.',
+      kwh:function(c){ return clamp(c.kwh*0.04,4,15); } },
+    { id:'rice', tag:'상시', title:'전기밥솥 보온 대신 한 끼씩 냉동',
+      desc:'밥솥 보온을 하루 12시간 켜 두면 한 달에 약 12kWh를 써요. 지은 밥은 한 끼씩 나눠 냉동하고 전자레인지로 데우는 편이 전기가 덜 들어요.',
+      kwh:function(c){ return c.members>=2?12:7; } },
+    { id:'fridge', tag:'상시', title:'냉장고는 냉장 3℃·냉동 −18℃, 60%만 채우기',
+      desc:'필요 이상으로 차갑게 설정하면 전력이 크게 늘어요. 벽과 10cm 이상 띄우고, 뜨거운 음식은 식혀서 넣고, 문을 여는 횟수를 줄여 보세요.',
+      kwh:function(c){ return 5+c.members*1.5; } },
+    { id:'laundry', tag:'상시', title:'빨래는 모아서 찬물로',
+      desc:'세탁기 전력의 대부분은 물을 데우는 데 쓰여요. 표준 코스 찬물 세탁으로 바꾸고, 빨랫감을 모아 돌리는 횟수를 줄여 보세요.',
+      kwh:function(c){ return c.members*2.5; } },
+    { id:'dryer', tag:'상시', when:function(c){ return c.members>=3; }, title:'건조기는 주 2회, 나머지는 자연 건조',
+      desc:'히트펌프 건조기도 한 번 돌릴 때 1~1.5kWh를 써요. 수건과 침구 위주로 쓰고, 날씨 좋은 날은 베란다에 널어 주세요.',
+      kwh:function(){ return 10; } },
+    { id:'led', tag:'한 번만', title:'남은 형광등과 백열등을 LED로',
+      desc:'LED는 같은 밝기에 형광등의 절반, 백열등의 5분의 1 정도 전기만 써요. 오래 켜 두는 거실과 주방부터 바꾸면 효과가 커요.',
+      kwh:function(c){ return ({apt:7,house:10,studio:3})[c.housing]; } },
+    { id:'tv', tag:'상시', title:'TV·모니터 밝기 낮추고 자동 꺼짐 설정',
+      desc:'화면 밝기를 한 단계만 낮춰도 소비전력이 눈에 띄게 줄어요. 보지 않을 때 꺼지도록 자동 꺼짐 시간을 설정하세요.',
+      kwh:function(c){ return 4+c.members; } }
+  ];
+  var TIER_NAME=['1단계','2단계','3단계'];
+
+  function activeTips(){
+    var ctx={ kwh:R.kwh, members:S.members, housing:S.housing, month:S.month };
+    return TIPS.filter(function(t){ return (!t.season || t.season.indexOf(S.month)>=0) && (!t.when || t.when(ctx)); })
+      .map(function(t){ var k=Math.round(t.kwh(ctx)); return { t:t, k:k, w:billFor(R.kwh,S.month)-billFor(R.kwh-k,S.month) }; })
+      .sort(function(a,b){ return b.k-a.k; });
+  }
+
+  function renderTips(){
+    var list=activeTips();
+    var total=Math.min(R.kwh*0.45, list.filter(function(x){ return !V.done[x.t.id]; }).reduce(function(a,x){ return a+x.k; },0));
+    var after=R.kwh-total, saveWon=billFor(R.kwh,S.month)-billFor(after,S.month);
+    var t=tiers(S.month), tier=tierOf(R.kwh,S.month), tierAfter=tierOf(after,S.month);
+    var hous={apt:'아파트',house:'단독·다가구',studio:'원룸·오피스텔'}[S.housing];
+
+    $('tip-kicker').textContent = '우리 집 '+fmt(R.kwh)+'kWh · '+S.month+'월 · '+(S.members>=5?'5명 이상':S.members+'명')+' · '+hous;
+    $('tip-title').innerHTML = '한 달에 최대 <span class="hl num">'+won(saveWon)+'</span>을 아낄 수 있어요';
+
+    // meter
+    var mx=Math.max(t[1]*1.3, R.kwh*1.12), p=function(v){ return (v/mx*100).toFixed(2)+'%'; };
+    var segs=[[0,t[0]],[t[0],t[1]],[t[1],mx]];
+    $('meter').innerHTML =
+      '<div class="meter-track">'+segs.map(function(s,i){ return '<div class="meter-seg" style="width:'+p(s[1]-s[0])+'"><span>'+TIER_NAME[i]+'</span></div>'; }).join('')+'</div>'+
+      '<i class="meter-pin" style="left:'+p(R.kwh)+'"><b>'+fmt(R.kwh)+'</b></i>'+
+      (total>0.5?'<i class="meter-pin ghost" style="left:'+p(after)+'"><b>'+fmt(after)+'</b></i>':'')+
+      '<div class="meter-scale"><span style="left:0;transform:none">0</span><span style="left:'+p(t[0])+'">'+t[0]+'</span><span style="left:'+p(t[1])+'">'+t[1]+'</span><span style="left:100%;transform:translateX(-100%)">kWh</span></div>';
+    $('meter-sub').textContent = (S.month===7||S.month===8) ? '7~8월은 하계 기준(300·450kWh)이 적용돼요.' : '7~8월을 뺀 달은 200·400kWh가 기준이에요.';
+    var lowerTxt, upperTxt;
+    if(tier>0){ var need=R.kwh-t[tier-1]; lowerTxt='<span class="num">'+fmt(need)+'kWh</span> 줄이면 '+TIER_NAME[tier-1]+'로 내려가 월 <span class="num">'+won(billFor(R.kwh,S.month)-billFor(t[tier-1],S.month))+'</span> 덜 내요'; }
+    else lowerTxt='가장 낮은 1단계예요. kWh당 120원이 적용돼요';
+    if(tier<2){ upperTxt='<span class="num">'+fmt(t[tier]-R.kwh)+'kWh</span> 더 쓰면 '+TIER_NAME[tier+1]+'로 올라가요'; }
+    else upperTxt='가장 높은 3단계예요. 초과분은 kWh당 307.3원이에요';
+    $('meter-text').innerHTML =
+      '<div><div class="k">현재 구간</div><div class="v">'+TIER_NAME[tier]+' · 이번 달 약 <span class="num">'+won(billFor(R.kwh,S.month))+'</span></div></div>'+
+      '<div><div class="k">아래 구간까지</div><div class="v">'+lowerTxt+'</div></div>'+
+      '<div><div class="k">위 구간까지</div><div class="v">'+upperTxt+'</div></div>';
+
+    var b=$('tip-banner'), w=diffWord(R.diff);
+    b.className='banner'+(w==='over'?' over':'');
+    b.innerHTML = w==='over'
+      ? R.city+' 가구 평균보다 '+pct(R.diff)+' 더 쓰고 있어요. 절감량이 큰 위쪽 항목부터 확인해 보세요.'
+      : R.city+' 가구 평균보다 적게 쓰는 편이에요. 이미 하고 있는 항목은 체크하면 합계에서 빠져요.';
+
+    $('tips').innerHTML = list.map(function(x){
+      var done=!!V.done[x.t.id];
+      return '<article class="tipcard'+(done?' done':'')+'"><div class="top"><span class="tag'+(x.t.season?' season':'')+'">'+x.t.tag+'</span>'+
+        '<label class="check"><input type="checkbox" data-done="'+x.t.id+'"'+(done?' checked':'')+' id="done-'+x.t.id+'">이미 하고 있어요</label></div>'+
+        '<h3>'+esc(x.t.title)+'</h3><p>'+esc(x.t.desc)+'</p>'+
+        '<div class="save"><div><div class="k">월 예상 절감</div><div class="v">'+x.k+' kWh</div></div><div><div class="k">요금으로</div><div class="v won">'+won(x.w)+'</div></div></div></article>';
+    }).join('');
+    $('tips').querySelectorAll('[data-done]').forEach(function(cb){
+      cb.addEventListener('change',function(){ V.done[cb.getAttribute('data-done')]=cb.checked; renderTips(); var el=$('done-'+cb.getAttribute('data-done')); if(el) el.focus(); });
+    });
+
+    var newDiff=(after-R.cu)/R.cu, nw=diffWord(newDiff);
+    var tierMsg = tierAfter<tier ? ' 누진 구간도 '+TIER_NAME[tier]+'에서 '+TIER_NAME[tierAfter]+'로 내려가요.' : '';
+    $('summary').innerHTML = total<0.5
+      ? '<div><h3>체크하지 않은 팁이 없어요</h3><p>이미 모두 실천하고 있다면 지금 사용량이 우리 집의 기본선이에요.</p></div>'
+      : '<div><h3>남은 팁을 실천하면 월 <span class="num">'+fmt(total)+'kWh</span>, <span class="num">'+won(saveWon)+'</span> 절약</h3>'+
+        '<p>예상 사용량은 '+fmt(after)+'kWh로, '+esc(R.city)+' 가구 평균보다 '+(nw==='even'?'비슷한 수준':pct(newDiff)+' '+(newDiff<0?'적어요':'많아요'))+'.'+tierMsg+' 1년이면 약 '+won(saveWon*12)+'이에요.</p></div>'+
+        '<button type="button" class="btn btn-ghost" data-go="compare">비교 결과 다시 보기</button>';
+  }
+
+  /* ---------------- live data via proxy ---------------- */
+  var canProxy = /^https?:$/.test(location.protocol);
+  var loading = {};
+  function fetchJson(url,ms){
+    var ctl=new AbortController(), t=setTimeout(function(){ ctl.abort(); }, ms||25000);
+    return fetch(url,{ signal:ctl.signal, headers:{ accept:'application/json' } }).then(function(res){
+      clearTimeout(t);
+      return res.json().catch(function(){ return {}; }).then(function(j){ if(!res.ok) throw new Error(j.error || ('HTTP '+res.status)); return j; });
+    });
+  }
+  function loadRegion(code){
+    if(!canProxy || liveMetros[code] || loading[code]) return;
+    loading[code]=true; setStatus(DATA.metros[code].name+' 최신 데이터를 불러오는 중…');
+    fetchJson(API_ROOT+'/region?metroCd='+code).then(function(r){
+      if(!r || !r.cities || !Object.keys(r.cities).length) throw new Error('빈 응답');
+      DATA.metros[code]={ name:r.metro, months:r.months, cities:r.cities, missing:r.missingMonths||[] };
+      liveMetros[code]=r.fetchedAt; setChip();
+      if(r.stale){
+        var d=new Date(r.fetchedAt);
+        setStatus('한전 서버가 지금 응답하지 않아, '+(d.getMonth()+1)+'월 '+d.getDate()+'일에 받아 둔 '+ymLabel(r.latest)+'까지의 데이터로 보여드려요.');
+      } else {
+        setStatus(ymLabel(r.latest)+'까지 한전 데이터를 반영했어요.'+(r.missingMonths&&r.missingMonths.length?' 응답이 없던 달: '+r.missingMonths.join(', '):''));
+      }
+      if(code===S.metro){
+        fillCities(); drawHero();
+        if(R && R.code===code){ compute(); renderCompare(); renderTips(); drawTrend(); }
+      }
+    }).catch(function(err){
+      var why = err && err.name==='AbortError' ? '서버 응답이 너무 늦어요'
+        : err && err.name==='TypeError'
+        ? '서버에 연결하지 못했어요. 프록시 서버의 허용 주소(ALLOWED_ORIGINS)에 '+location.origin+' 이 있는지 확인해 주세요'
+        : (err && err.message ? err.message : '연결 실패');
+      setStatus('서버에서 최신 데이터를 받지 못해 페이지에 저장된 '+ymLabel(DATA.months[DATA.months.length-1])+' 기준 데이터로 보여드려요. ('+why+')');
+    }).then(function(){ loading[code]=false; });
+  }
+  function setStatus(t){ $('api-status').textContent=t; }
+  function setChip(){
+    var live=!!liveMetros[S.metro];
+    $('data-chip').className='chip'+(live?' live':'');
+    $('data-chip-t').textContent = live ? '한전 API 실시간' : '저장된 한전 데이터 · '+ymLabel(DATA.months[DATA.months.length-1]);
+  }
+
+  /* ---------------- downloads ---------------- */
+  var HOUSING_KO={apt:'아파트',house:'단독·다가구 주택',studio:'원룸·오피스텔'};
+  function csvCell(v){ var s=v==null?'':String(v); return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
+  function toCsv(rows){ return '﻿'+rows.map(function(r){ return r.map(csvCell).join(','); }).join('\r\n')+'\r\n'; }
+  function stamp(){ var d=new Date(); return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes()); }
+  function pad(n){ return (n<10?'0':'')+n; }
+  function saveFile(name,text,type){
+    var blob=new Blob([text],{ type:type }), url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+  }
+  function rankInfo(){
+    var cs=DATA.metros[R.code].cities, rows=Object.keys(cs).map(function(n){ return { n:n, v:cs[n].u[R.L] }; }).filter(function(x){ return x.v!=null; }).sort(function(a,b){ return a.v-b.v; });
+    var pos=0; rows.forEach(function(x,i){ if(x.n===R.city) pos=i+1; }); return { pos:pos, total:rows.length };
+  }
+  function resultData(){
+    var c=cityObj(R.code,R.city), mU=metroSeries(R.code,'u'), mB=metroSeries(R.code,'b'), rk=rankInfo();
+    var tips=activeTips(), t=tiers(S.month), tier=tierOf(R.kwh,S.month);
+    var sv = R.seasonIdx>=0 ? R.fu.values[R.seasonIdx] : null;
+    return {
+      createdAt:new Date().toISOString(),
+      source:{ name:'한국전력공사 전력데이터 개방포털 · 가구평균 전력사용량', basisMonth:R.cmp, mode: liveMetros[R.code]?'live':'snapshot' },
+      input:{ metro:R.metroName, city:R.city, month:S.month, inputMode:S.mode, kwh:Math.round(R.kwh), bill:Math.round(R.bill), billEstimated:S.mode==='kwh', members:S.members, housing:HOUSING_KO[S.housing] },
+      comparison:{
+        cityAvg:{ kwh:R.cu, bill:R.cb, households:R.ch }, metroAvg:{ kwh:Math.round(R.mu*100)/100, bill:Math.round(R.mb) },
+        diffVsCityPct:Math.round(R.diff*1000)/10, billDiffVsCityPct:Math.round(R.diffBill*1000)/10,
+        sameMonthCityAvg: sv!=null ? { month:R.months[R.seasonIdx], kwh:Math.round(sv*100)/100, estimated:R.seasonFilled } : null,
+        rankInMetro:{ position:rk.pos, of:rk.total, order:'사용량 적은 순' }
+      },
+      monthly:R.months.map(function(m,i){ return { month:m, cityAvgKwh:c.u[i], metroAvgKwh:mU[i]==null?null:Math.round(mU[i]*100)/100, cityAvgBill:c.b[i], metroAvgBill:mB[i]==null?null:Math.round(mB[i]), myEstKwh:Math.round(R.myMonthly[i].k), myEstBill:R.myMonthly[i].b }; }),
+      annual:{ myEstBill:R.myAnnual, cityAvgBill:Math.round(R.cityAnnual), myEstKwh:Math.round(R.myAnnualK), cityAvgKwh:Math.round(R.cityAnnualK) },
+      tier:{ current:tier+1, boundaries:t, summer:S.month===7||S.month===8 },
+      tips:tips.map(function(x){ return { title:x.t.title, tag:x.t.tag, saveKwh:x.k, saveWon:x.w, alreadyDoing:!!V.done[x.t.id] }; })
+    };
+  }
+  function mineCsv(d){
+    var i=d.input, c=d.comparison, rows=[
+      ['동네와트 비교 결과'], ['생성 일시', new Date(d.createdAt).toLocaleString('ko-KR')],
+      ['데이터', d.source.name], ['비교 기준월', ymLabel(d.source.basisMonth)+(d.source.mode==='live'?' (실시간)':' (저장 데이터)')], [],
+      ['[입력값]'], ['시도',i.metro], ['시군구',i.city], ['사용 월',i.month+'월'], ['사용량(kWh)',i.kwh], ['요금(원)',i.bill+(i.billEstimated?' (요금표 추정)':'')], ['가구원 수',i.members>=5?'5명 이상':i.members+'명'], ['주거 형태',i.housing], [],
+      ['[비교]'], ['항목','사용량(kWh)','요금(원)'], ['우리 집',i.kwh,i.bill], [i.city+' 가구 평균',c.cityAvg.kwh,c.cityAvg.bill], [i.metro+' 가구 평균',c.metroAvg.kwh,c.metroAvg.bill],
+      [i.city+' 평균 대비(%)',c.diffVsCityPct,c.billDiffVsCityPct]
+    ];
+    if(c.sameMonthCityAvg) rows.push(['같은 달('+ymLabel(c.sameMonthCityAvg.month)+') '+i.city+' 평균(kWh)', c.sameMonthCityAvg.kwh+(c.sameMonthCityAvg.estimated?' (추정)':'')]);
+    rows.push([i.metro+' 내 '+i.city+' 순위', c.rankInMetro.position+' / '+c.rankInMetro.of+' (사용량 적은 순)'], []);
+    rows.push(['[12개월 추이]'], ['연월', i.city+' 평균 사용량(kWh)', i.metro+' 평균 사용량(kWh)', i.city+' 평균 요금(원)', i.metro+' 평균 요금(원)', '우리 집 예상 사용량(kWh)', '우리 집 예상 요금(원)']);
+    d.monthly.forEach(function(m){ rows.push([m.month,m.cityAvgKwh,m.metroAvgKwh,m.cityAvgBill,m.metroAvgBill,m.myEstKwh,m.myEstBill]); });
+    rows.push(['12개월 합계','','',d.annual.cityAvgBill,'',d.annual.myEstKwh,d.annual.myEstBill], []);
+    rows.push(['[누진 구간]'], ['현재 구간', d.tier.current+'단계'], ['구간 경계(kWh)', d.tier.boundaries.join(' / ')+(d.tier.summer?' (하계)':'')], []);
+    rows.push(['[절약 팁]'], ['팁','분류','월 예상 절감(kWh)','월 예상 절감(원)','이미 실천 중']);
+    d.tips.forEach(function(t){ rows.push([t.title,t.tag,t.saveKwh,t.saveWon,t.alreadyDoing?'예':'아니오']); });
+    rows.push([], ['※ 우리 집 월별 값과 절감액은 추정치예요. 지역 평균은 한전 공개 데이터예요.']);
+    return toCsv(rows);
+  }
+  function regionCsvLocal(code){
+    var m=DATA.metros[code], mo=monthsOf(code), rows=[['연월','시도','시군구','가구수(최근월)','가구 평균 사용량(kWh)','가구 평균 요금(원)']];
+    sortKo(Object.keys(m.cities)).forEach(function(n){ var c=m.cities[n]; mo.forEach(function(x,i){ rows.push([x,m.name,n,c.h,c.u[i],c.b[i]]); }); });
+    return toCsv(rows);
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-dl]'); if(!b || !R) return;
+    var kind=b.getAttribute('data-dl'), st=b.closest('.dl').querySelector('.dl-status'), base='dongne-watt_result_'+R.code+'_'+stamp();
+    try{
+      if(kind==='mine-csv') saveFile(base+'.csv', mineCsv(resultData()), 'text/csv;charset=utf-8');
+      else if(kind==='mine-json') saveFile(base+'.json', JSON.stringify(resultData(),null,2), 'application/json');
+      else if(kind==='region-csv'){
+        if(liveMetros[R.code]){ var a=document.createElement('a'); a.href=API_ROOT+'/region.csv?metroCd='+R.code; a.download=''; document.body.appendChild(a); a.click(); a.remove(); }
+        else saveFile('dongne-watt_region-'+R.code+'_'+monthsOf(R.code)[0]+'_'+R.latest+'.csv', regionCsvLocal(R.code), 'text/csv;charset=utf-8');
+      }
+      st.className='dl-status good'; st.textContent='파일을 저장했어요. 다운로드 폴더를 확인해 주세요.';
+    }catch(err){ st.className='dl-status bad'; st.textContent='파일을 만들지 못했어요: '+err.message; }
+  });
+  function syncDlLabels(){ document.querySelectorAll('.dl-region-label').forEach(function(el){ el.textContent=(R?R.metroName:'지역')+' 데이터 CSV'; }); }
+
+  /* ---------------- boot ---------------- */
+  fillMetros(); fillCities(); fillMonths(); setMode('kwh');
+  elValue.value=S.value; elMembers.value=String(S.members); elHousing.value=S.housing;
+  var total=0; for(var k in DATA.metros) total+=Object.keys(DATA.metros[k].cities).length;
+  $('foot-range').textContent = ymLabel(DATA.months[0])+' ~ '+ymLabel(DATA.months[DATA.months.length-1])+', '+Object.keys(DATA.metros).length+'개 시도 '+total+'개 시군구.';
+  setChip(); setStatus(canProxy ? '' : '프록시 서버 없이 페이지에 저장된 데이터로 보여드려요.');
+  compute(); renderCompare(); renderTips(); syncDlLabels();
+  loadRegion(S.metro);
+  var hash=(location.hash||'').replace('#','');
+  go(STEPS.indexOf(hash)>=0?hash:'input', true);
+  drawHero();
+
+  var raf=0;
+  function redraw(){ cancelAnimationFrame(raf); raf=requestAnimationFrame(function(){ if(!$('step-input').hidden) drawHero(); if(!$('step-compare').hidden) drawTrend(); }); }
+  if(window.ResizeObserver){ var ro=new ResizeObserver(redraw); ro.observe($('hero-chart')); ro.observe($('trend-chart')); }
+  else window.addEventListener('resize',redraw);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
+})();
+</script>
