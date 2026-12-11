@@ -1115,7 +1115,7 @@
   var canProxy = /^https?:$/.test(location.protocol);
   var loading = {};
   function fetchJson(url,ms){
-    var ctl=new AbortController(), t=setTimeout(function(){ ctl.abort(); }, ms||20000);
+    var ctl=new AbortController(), t=setTimeout(function(){ ctl.abort(); }, ms||25000);
     return fetch(url,{ signal:ctl.signal, headers:{ accept:'application/json' } }).then(function(res){
       clearTimeout(t);
       return res.json().catch(function(){ return {}; }).then(function(j){ if(!res.ok) throw new Error(j.error || ('HTTP '+res.status)); return j; });
@@ -1128,13 +1128,19 @@
       if(!r || !r.cities || !Object.keys(r.cities).length) throw new Error('빈 응답');
       DATA.metros[code]={ name:r.metro, months:r.months, cities:r.cities, missing:r.missingMonths||[] };
       liveMetros[code]=r.fetchedAt; setChip();
-      setStatus(ymLabel(r.latest)+'까지 한전 데이터를 반영했어요.'+(r.missingMonths&&r.missingMonths.length?' 응답이 없던 달: '+r.missingMonths.join(', '):''));
+      if(r.stale){
+        var d=new Date(r.fetchedAt);
+        setStatus('한전 서버가 지금 응답하지 않아, '+(d.getMonth()+1)+'월 '+d.getDate()+'일에 받아 둔 '+ymLabel(r.latest)+'까지의 데이터로 보여드려요.');
+      } else {
+        setStatus(ymLabel(r.latest)+'까지 한전 데이터를 반영했어요.'+(r.missingMonths&&r.missingMonths.length?' 응답이 없던 달: '+r.missingMonths.join(', '):''));
+      }
       if(code===S.metro){
         fillCities(); drawHero();
         if(R && R.code===code){ compute(); renderCompare(); renderTips(); drawTrend(); }
       }
     }).catch(function(err){
-      var why = err && err.name==='TypeError'
+      var why = err && err.name==='AbortError' ? '서버 응답이 너무 늦어요'
+        : err && err.name==='TypeError'
         ? '서버에 연결하지 못했어요. 프록시 서버의 허용 주소(ALLOWED_ORIGINS)에 '+location.origin+' 이 있는지 확인해 주세요'
         : (err && err.message ? err.message : '연결 실패');
       setStatus('서버에서 최신 데이터를 받지 못해 페이지에 저장된 '+ymLabel(DATA.months[DATA.months.length-1])+' 기준 데이터로 보여드려요. ('+why+')');
